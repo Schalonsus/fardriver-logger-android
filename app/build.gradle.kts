@@ -55,10 +55,13 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    testOptions { unitTests.all { it.testLogging { events("passed", "failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } }
+
     androidResources { noCompress += listOf("html", "js") }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.11.0")
+    testImplementation("junit:junit:4.13.2")
 }

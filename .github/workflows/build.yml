@@ -34,6 +34,15 @@ jobs:
             echo "::warning::Kein KEYSTORE_B64-Secret – APK wird mit Debug-Schlüssel signiert (Updates müssen dann neu installiert werden)."
           fi
 
+      - name: Tests
+        run: gradle :app:testReleaseUnitTest --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output
+          path: app/build/test-out/
+
       - name: Bauen
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
