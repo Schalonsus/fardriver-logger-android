@@ -33,4 +33,4 @@ Gleiche Oberfläche wie am PC. Export läuft über den Hardware-Encoder des Hand
 
 ## Selbst bauen
 
-Android Studio → Projekt öffnen → Build → APK. Oder per GitHub Actions (siehe `.github/workflows/build.yml`): Jeder Push auf `main` baut eine signierte APK und legt sie als Release ab. Für gleichbleibende Signatur (Updates ohne Neuinstallation) die Secrets `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` setzen.
+Android Studio → Projekt öffnen → Build → APK. Oder per GitHub Actions (siehe `.github/workflows/build.yml`): Jeder Push auf `main` baut eine signierte APK und legt sie als Release ab. Für gleichbleibende Signatur (Updates ohne Neuinstallation) unter Settings → Secrets and variables → Actions die Secrets `KEYSTORE_B64` (Keystore als Base64) und `KEYSTORE_PASSWORD` anlegen (Alias `fardriver`, Schlüssel-Passwort = Keystore-Passwort).

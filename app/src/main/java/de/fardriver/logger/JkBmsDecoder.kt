@@ -107,7 +107,8 @@ class JkBmsDecoder {
         for (i in 0 until count) { val v = u16(6 + i * 2) / 1000.0; if (v < mn) mn = v; if (v > mx) mx = v }
         val volt = u32(118 + o2) / 1000.0
         val chargeCurrent = s32(126 + o2) / 1000.0
-        val current = -chargeCurrent                      // wie Controller: Entladen = positiv
+        // Vorzeichen wie das BMS (Laden = positiv), so wie Worthless es loggt. Der Viewer dreht es fuer die Anzeige um.
+        val current = chargeCurrent
         val t1 = temp(s16(130 + o2)); val t2 = temp(s16(132 + o2))
         val mos = if (is32) temp(s16(112 + o2)) else temp(s16(134 + o2))
         m["voltage"] = volt

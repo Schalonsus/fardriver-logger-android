@@ -179,7 +179,7 @@ function render(){
  $("tFd").innerHTML=T("Leistung",v.power!==undefined?v.power/1000:undefined,"kW",1)+T("Batteriestrom",v.current,"A")+T("Phasenstrom",v.phaseA,"A")+T("Spannung",v.voltage,"V",1)
   +T("Drehzahl",v.rpm,"U/min")+T("Gas",v.throttle,"%")+T("Motor",v.motorTemp,"°C")+T("Regler",v.ctrlTemp,"°C")+T("Ladestand",v.soc,"%")+T("Gang",v.gear,"");
  const hasB=v.bms_voltage!==undefined;$("cBms").style.display=hasB||(p.bmsMac&&run)?"":"none";
- $("tBms").innerHTML=T("Spannung",v.bms_voltage,"V",2)+T("Strom",v.bms_current,"A",1)+T("Ladestand",v.bms_soc,"%")+T("Zelle min",v.bms_minCellV,"V",3)+T("Zelle max",v.bms_maxCellV,"V",3)
+ $("tBms").innerHTML=T("Spannung",v.bms_voltage,"V",2)+T("Strom",v.bms_current!==undefined?-v.bms_current:undefined,"A",1)+T("Ladestand",v.bms_soc,"%")+T("Zelle min",v.bms_minCellV,"V",3)+T("Zelle max",v.bms_maxCellV,"V",3)
   +T("Differenz",v.bms_cellDelta,"mV")+T("Temp.",v.bms_avgTemp,"°C",1)+T("MOSFET",v.bms_mosfetTemp,"°C",1)+T("Rest",v.bms_remainCap,"Ah",1);
  let c="";for(let i=1;i<=32;i++){const x=v["bms_cell"+i];if(x===undefined)break;c+=`<div class="cell ${x===v.bms_minCellV?"lo":x===v.bms_maxCellV?"hi":""}"><i>${i}</i>${x.toFixed(3)}</div>`}
  $("cells").innerHTML=c;

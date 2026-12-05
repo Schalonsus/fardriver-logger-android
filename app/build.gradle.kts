@@ -28,8 +28,8 @@ android {
             if (ksEnv != null && file(ksEnv).exists()) {
                 storeFile = file(ksEnv)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotEmpty() } ?: "fardriver"
+                keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotEmpty() } ?: System.getenv("KEYSTORE_PASSWORD")
             } else if (ksProps.exists()) {
                 val props = Properties().apply { ksProps.inputStream().use { load(it) } }
                 storeFile = rootProject.file(props.getProperty("storeFile"))
