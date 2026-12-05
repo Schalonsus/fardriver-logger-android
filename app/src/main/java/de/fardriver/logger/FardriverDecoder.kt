@@ -27,7 +27,7 @@ class FardriverDecoder {
             var crc = 0x7F3C
             for (i in off until off + len) {
                 crc = crc xor (d[i].toInt() and 0xFF)
-                repeat(8) { crc = if (crc and 1 != 0) (crc ushr 1) xor 0xA001 else crc ushr 1 }
+                repeat(8) { crc = if ((crc and 1) != 0) (crc ushr 1) xor 0xA001 else crc ushr 1 }
             }
             return crc and 0xFFFF
         }

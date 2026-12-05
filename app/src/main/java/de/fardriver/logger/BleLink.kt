@@ -104,7 +104,7 @@ class BleLink(
         handler.post {
             val g = gatt ?: return@post
             val c = wChar ?: return@post
-            val type = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)
+            val type = if ((c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0)
                 BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -143,7 +143,7 @@ class BleLink(
                 g.setCharacteristicNotification(n, true)
                 val d = n.getDescriptor(CCCD)
                 if (d == null) { ready(); return@post }
-                val v = if (n.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
+                val v = if ((n.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0)
                     BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
                 if (Build.VERSION.SDK_INT >= 33) {
                     g.writeDescriptor(d, v)
