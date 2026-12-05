@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fardriver Logger</title>
+<style>
+:root{--bg:#14171c;--panel:#1d2128;--panel2:#252a33;--line:#343b47;--ink:#e8ebf0;--ink2:#9aa4b2;--acc:#3b8cf0;--ok:#1fb67a;--warn:#e0a020;--bad:#e5534b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 12px 0}
+h1{font-size:17px;margin:0 0 8px;display:flex;align-items:center;gap:10px}
+h1 small{font-weight:400;color:var(--ink2);font-size:12px;margin-left:auto}
+nav{display:flex;gap:2px}
+nav button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--ink2);padding:9px 4px;font:inherit;font-size:14px}
+nav button.on{color:var(--ink);border-color:var(--acc);font-weight:600}
+main{padding:12px;max-width:760px;margin:0 auto}
+section{display:none}section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2);font-weight:650}
+button.b{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 13px;font:inherit;font-size:14px}
+button.b:active{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.rec{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+button.big{padding:14px 10px;font-size:16px;flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pill{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--ink2);min-width:0}
+.pill b{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px;white-space:nowrap}
+.pill span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.speed{text-align:center;margin:4px 0 8px}
+.speed b{font-size:64px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.speed span{color:var(--ink2);margin-left:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.t{background:var(--panel2);border-radius:10px;padding:7px 10px}
+.t span{display:block;font-size:11.5px;color:var(--ink2)}
+.t b{font-size:19px;font-variant-numeric:tabular-nums}
+.t small{color:var(--ink2);font-size:12px;margin-left:3px}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px;margin-top:8px}
+.cell{background:var(--panel2);border-radius:6px;padding:3px 0;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.cell i{display:block;font-style:normal;color:var(--ink2);font-size:10px}
+.cell.lo{outline:2px solid var(--bad)}.cell.hi{outline:2px solid var(--ok)}
+.rec-bar{display:none;background:#3a1b1b;border:1px solid var(--bad);border-radius:10px;padding:8px 12px;margin-bottom:12px;align-items:center;gap:10px}
+.rec-bar.on{display:flex}
+.blink{width:12px;height:12px;border-radius:50%;background:var(--bad);animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.25}}
+.log{border-top:1px solid var(--line);padding:10px 0}
+.log:first-child{border-top:0;padding-top:0}
+.log .n{font-weight:600}.log .m{font-size:12.5px;color:var(--ink2);margin:2px 0 8px}
+.log .row button{padding:7px 10px;font-size:13px}
+.dev{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}
+.dev:first-child{border-top:0}
+.dev .i{flex:1;min-width:0}.dev .i b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev .i span{font-size:12px;color:var(--ink2)}
+.tag{font-size:11px;border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink2);margin-left:4px}
+.hint{font-size:12.5px;color:var(--ink2);line-height:1.5}
+.warnbox{background:#3a2e14;border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.fld{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin:9px 0}
+.fld span{font-size:14px}.fld small{display:block;color:var(--ink2);font-size:12px}
+input,select{background:#10131a;border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:7px 8px;font:inherit;width:100%}
+input[type=checkbox]{width:22px;height:22px;justify-self:end}
+.empty{color:var(--ink2);text-align:center;padding:14px 0;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+ <h1>Fardriver Logger <small id="ver"></small></h1>
+ <nav><button data-s="live" class="on">Live</button><button data-s="logs">Logs</button><button data-s="dev">Geräte</button><button data-s="set">Einstellungen</button></nav>
+</header>
+<main>
+<div id="warn"></div>
+
+<section id="live" class="on">
+ <div class="rec-bar" id="recbar"><div class="blink"></div><div style="flex:1"><b>Aufnahme läuft</b><div class="hint" id="recinfo"></div></div></div>
+ <div class="card">
+  <div class="st">
+   <div class="pill"><b><i class="dot" id="dFd"></i>Controller</b><span id="sFd">–</span></div>
+   <div class="pill"><b><i class="dot" id="dBms"></i>BMS</b><span id="sBms">–</span></div>
+   <div class="pill"><b><i class="dot" id="dGps"></i>GPS</b><span id="sGps">–</span></div>
+  </div>
+  <div class="row" style="margin-top:12px" id="ctl"></div>
+  <div class="hint" id="saved" style="margin-top:8px"></div>
+ </div>
+ <div class="card">
+  <div class="speed"><b id="vSpeed">–</b><span>km/h</span></div>
+  <div class="tiles" id="tFd"></div>
+ </div>
+ <div class="card" id="cBms">
+  <h3>Akku (BMS)</h3>
+  <div class="tiles" id="tBms"></div>
+  <div class="cells" id="cells"></div>
+ </div>
+</section>
+
+<section id="logs">
+ <div class="card">
+  <div class="row"><button class="b" onclick="openPage('index.html')">Log-Viewer öffnen</button><button class="b" onclick="openPage('overlay.html')">Video-Overlay öffnen</button></div>
+  <p class="hint" style="margin:8px 0 0">Logs aus anderen Apps (z. B. Worthless) kannst du im Viewer über „Datei öffnen“ laden oder per „Teilen“ an diese App schicken.</p>
+ </div>
+ <div class="card"><h3>Aufnahmen</h3><div id="logList"></div></div>
+</section>
+
+<section id="dev">
+ <div class="card">
+  <h3>Ausgewählt</h3>
+  <div class="dev"><div class="i"><b id="selFd">Kein Controller gewählt</b><span>Fardriver-Controller</span></div><button class="b" onclick="clearDev('fd')">Entfernen</button></div>
+  <div class="dev"><div class="i"><b id="selBms">Kein BMS gewählt</b><span>JK-BMS (optional)</span></div><button class="b" onclick="clearDev('bms')">Entfernen</button></div>
+ </div>
+ <div class="card">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">Geräte in der Nähe</h3><button class="b pri" id="scanBtn" onclick="scan()">Suchen</button></div>
+  <p class="hint">Fahrzeug einschalten, dann suchen. Die Original-Fardriver-App darf dabei nicht verbunden sein (der Controller nimmt nur eine Verbindung an). Bei mehreren Fahrzeugen: das mit dem stärksten Signal (RSSI nahe 0) ist meist deins.</p>
+  <div id="devList"></div>
+ </div>
+</section>
+
+<section id="set">
+ <div class="card">
+  <h3>Aufzeichnung</h3>
+  <label class="fld"><span>Messrate<small>Zeilen pro Sekunde im Log</small></span><select id="pHz"><option>2</option><option>5</option><option>10</option><option>20</option></select></label>
+  <label class="fld"><span>GPS aufzeichnen<small>für Karte, GPS-Tempo und Strecke</small></span><input type="checkbox" id="pGps"></label>
+  <label class="fld"><span>Display anlassen<small>solange die App im Vordergrund ist</small></span><input type="checkbox" id="pScr"></label>
+  <label class="fld"><span>Radumfang in m<small>nur falls der Controller keine Radparameter liefert (0 = aus)</small></span><input type="number" step="0.001" min="0" id="pWheel"></label>
+ </div>
+ <div class="card">
+  <h3>Hinweise</h3>
+  <p class="hint">Die Aufnahme läuft im Hintergrund weiter (Benachrichtigung). Falls Android sie trotzdem beendet: in den App-Einstellungen unter „Akku“ auf „Nicht eingeschränkt“ stellen.</p>
+  <p class="hint">Das Fardriver-Protokoll ist nicht offiziell dokumentiert. Werte nach der ersten Fahrt mit der Original-App vergleichen.</p>
+  <button class="b" onclick="FDApp.openAppSettings()">App-Einstellungen öffnen</button>
+ </div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let S={},logsDirty=true;
+$("ver").textContent="v"+FDApp.version();
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+ document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===b.dataset.s));
+ if(b.dataset.s==="logs")renderLogs();if(b.dataset.s==="set")renderPrefs()});
+function openPage(p,log){location.href=p+(log?"?log="+encodeURIComponent(log):"")}
+const f=(v,d=0)=>v===undefined||v===null||!isFinite(v)?"–":(+v).toFixed(d);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function dur(s){s=Math.floor(s||0);return Math.floor(s/3600)+":"+String(Math.floor(s/60)%60).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+
+function linkText(l){if(!l||!l.configured)return["","nicht gewählt"];
+ if(l.live)return["ok",l.rssi?("Daten · "+l.rssi+" dBm"):"Daten"];
+ if(l.state==="READY")return["warn","verbunden, keine Daten"];
+ if(l.state==="CONNECTING"||l.state==="DISCOVERING")return["warn",l.detail||"verbinde …"];
+ return["bad",l.detail||"getrennt"]}
+
+function render(){
+ const run=!!S.running,rec=!!S.recording,p=S.prefs||{};
+ // Warnungen
+ let w="";
+ if(S.missingPerms&&S.missingPerms.length)w+=`<div class="warnbox">Die App braucht Bluetooth-, Standort- und Benachrichtigungsrechte. <button class="b pri" onclick="FDApp.requestPermissions()">Erlauben</button> <button class="b" onclick="FDApp.openAppSettings()">Einstellungen</button></div>`;
+ if(S.btOn===false)w+=`<div class="warnbox">Bluetooth ist ausgeschaltet. <button class="b pri" onclick="FDApp.enableBluetooth()">Einschalten</button></div>`;
+ if(!p.fdMac&&!p.bmsMac)w+=`<div class="warnbox">Noch kein Gerät gewählt. Unter <b>Geräte</b> suchen und Controller/BMS auswählen.</div>`;
+ if($("warn").innerHTML!==w)$("warn").innerHTML=w;
+ // Status
+ const a=run?linkText(S.fd):["",p.fdMac?"bereit":"nicht gewählt"],b=run?linkText(S.bms):["",p.bmsMac?"bereit":"nicht gewählt"];
+ $("dFd").className="dot "+a[0];$("sFd").textContent=a[1];
+ $("dBms").className="dot "+b[0];$("sBms").textContent=b[1];
+ const g=S.gps||{};$("dGps").className="dot "+(run&&g.on?(g.fix?"ok":"warn"):"");$("sGps").textContent=!run?(p.gps?"bereit":"aus"):!g.on?"aus":g.fix?("±"+f(g.acc)+" m"):"suche …";
+ // Knöpfe
+ const ctl=!run?`<button class="b rec big" onclick="svc('record')">● Aufnahme starten</button><button class="b big" onclick="svc('connect')">Nur verbinden</button>`
+  :rec?`<button class="b pri big" onclick="svc('record_stop')">■ Aufnahme beenden</button><button class="b big" onclick="svc('stop')">Trennen</button>`
+  :`<button class="b rec big" onclick="svc('record')">● Aufnahme starten</button><button class="b big" onclick="svc('stop')">Trennen</button>`;
+ if($("ctl").dataset.k!==ctl){$("ctl").innerHTML=ctl;$("ctl").dataset.k=ctl}
+ $("recbar").classList.toggle("on",rec);
+ if(rec)$("recinfo").textContent=dur(S.dur)+" · "+(S.rows||0).toLocaleString("de-DE")+" Zeilen";
+ if(S.lastSaved&&S.lastSaved!==render.ls){render.ls=S.lastSaved;logsDirty=true;$("saved").innerHTML="Zuletzt gespeichert: <b>"+esc(S.lastSaved)+"</b>"}
+ // Werte
+ const v=S.v||{};
+ $("vSpeed").textContent=f(v.speed);
+ const T=(l,x,u,d=0)=>`<div class="t"><span>${l}</span><b>${f(x,d)}</b><small>${u}</small></div>`;
+ $("tFd").innerHTML=T("Leistung",v.power!==undefined?v.power/1000:undefined,"kW",1)+T("Batteriestrom",v.current,"A")+T("Phasenstrom",v.phaseA,"A")+T("Spannung",v.voltage,"V",1)
+  +T("Drehzahl",v.rpm,"U/min")+T("Gas",v.throttle,"%")+T("Motor",v.motorTemp,"°C")+T("Regler",v.ctrlTemp,"°C")+T("Ladestand",v.soc,"%")+T("Gang",v.gear,"");
+ const hasB=v.bms_voltage!==undefined;$("cBms").style.display=hasB||(p.bmsMac&&run)?"":"none";
+ $("tBms").innerHTML=T("Spannung",v.bms_voltage,"V",2)+T("Strom",v.bms_current,"A",1)+T("Ladestand",v.bms_soc,"%")+T("Zelle min",v.bms_minCellV,"V",3)+T("Zelle max",v.bms_maxCellV,"V",3)
+  +T("Differenz",v.bms_cellDelta,"mV")+T("Temp.",v.bms_avgTemp,"°C",1)+T("MOSFET",v.bms_mosfetTemp,"°C",1)+T("Rest",v.bms_remainCap,"Ah",1);
+ let c="";for(let i=1;i<=32;i++){const x=v["bms_cell"+i];if(x===undefined)break;c+=`<div class="cell ${x===v.bms_minCellV?"lo":x===v.bms_maxCellV?"hi":""}"><i>${i}</i>${x.toFixed(3)}</div>`}
+ $("cells").innerHTML=c;
+ // Geräte
+ $("selFd").textContent=p.fdMac?(p.fdName||"Controller")+" · "+p.fdMac:"Kein Controller gewählt";
+ $("selBms").textContent=p.bmsMac?(p.bmsName||"BMS")+" · "+p.bmsMac:"Kein BMS gewählt";
+ const sc=S.scan||{};$("scanBtn").textContent=sc.scanning?"Suche läuft …":"Suchen";
+ const dl=(sc.devices||[]).map(d=>{const gs=d.guess==="bms"?"JK-BMS?":d.guess==="fd"?"Fardriver?":d.guess==="?"?"FFE0":"";
+  return`<div class="dev"><div class="i"><b>${esc(d.name||"(ohne Namen)")}${gs?`<span class="tag">${gs}</span>`:""}</b><span>${d.mac} · ${d.rssi} dBm</span></div>
+  <button class="b" onclick="pick('fd','${d.mac}','${esc(d.name).replace(/'/g,"")}')">Controller</button><button class="b" onclick="pick('bms','${d.mac}','${esc(d.name).replace(/'/g,"")}')">BMS</button></div>`}).join("");
+ const html=(sc.error?`<p class="hint" style="color:var(--bad)">${esc(sc.error)}</p>`:"")+(dl||(sc.scanning?'<div class="empty">Suche …</div>':'<div class="empty">Noch nichts gefunden</div>'));
+ if($("devList").dataset.k!==html){$("devList").innerHTML=html;$("devList").dataset.k=html}
+ if(logsDirty&&$("logs").classList.contains("on"))renderLogs();
+}
+function svc(a){FDApp.service(a);setTimeout(poll,300)}
+function scan(){FDApp.scan(true)}
+function pick(t,m,n){if(S.running&&!confirm("Gerät wechseln? Die laufende Verbindung wird dafür beendet."))return;if(S.running)FDApp.service("stop");FDApp.selectDevice(t,m,n);poll()}
+function clearDev(t){if(S.running)FDApp.service("stop");FDApp.selectDevice(t,"","");poll()}
+function renderLogs(){logsDirty=false;let L=[];try{L=JSON.parse(FDApp.listLogs())}catch(e){}
+ $("logList").innerHTML=L.length?L.map(l=>{const d=new Date(l.mtime);return`<div class="log"><div class="n">${esc(l.name)}</div><div class="m">${d.toLocaleString("de-DE")} · ${(l.size/1048576).toFixed(1)} MB</div>
+  <div class="row"><button class="b pri" onclick="openPage('index.html','${esc(l.name)}')">Viewer</button><button class="b" onclick="openPage('overlay.html','${esc(l.name)}')">Overlay</button>
+  <button class="b" onclick="FDApp.shareLog('${esc(l.name)}')">Teilen</button><button class="b" onclick="exp('${esc(l.name)}')">In Downloads</button><button class="b" onclick="del('${esc(l.name)}')">Löschen</button></div></div>`}).join(""):'<div class="empty">Noch keine Aufnahmen</div>'}
+function exp(n){const r=FDApp.exportLog(n);alert(r?"Gespeichert unter "+r:"Speichern fehlgeschlagen")}
+function del(n){if(confirm(n+" löschen?")){FDApp.deleteLog(n);renderLogs()}}
+function renderPrefs(){const p=(S.prefs)||JSON.parse(FDApp.state()).prefs;$("pHz").value=String(p.sampleHz);$("pGps").checked=p.gps;$("pScr").checked=p.keepScreen;$("pWheel").value=p.wheelCirc||0}
+$("pHz").onchange=e=>FDApp.setPref("sampleHz",e.target.value);
+$("pGps").onchange=e=>FDApp.setPref("gps",String(e.target.checked));
+$("pScr").onchange=e=>FDApp.setPref("keepScreen",String(e.target.checked));
+$("pWheel").onchange=e=>FDApp.setPref("wheelCirc",e.target.value);
+function poll(){try{S=JSON.parse(FDApp.state())}catch(e){S={}}render()}
+poll();setInterval(poll,400);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){logsDirty=true;poll()}});
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+# Fardriver Logger (Android)
+
+Android-App, die einen **Fardriver-Controller** und optional ein **JK-BMS** per Bluetooth mitloggt – ohne Worthless Controls. Die Logs sind im WLOG1-Format, also direkt kompatibel mit dem Log-Viewer und dem Video-Overlay-Editor, die beide in die App eingebaut sind.
+
+## Installation
+
+1. Unter **Releases** die neueste `FardriverLogger-*.apk` auf dem Handy herunterladen.
+2. Öffnen und installieren (beim ersten Mal „Installation aus unbekannten Quellen“ für den Browser erlauben).
+3. App öffnen → Rechte erlauben (Bluetooth, Standort, Benachrichtigungen).
+
+## Benutzung
+
+1. **Geräte** → Fahrzeug einschalten → **Suchen** → beim Fardriver auf **Controller**, beim JK-BMS auf **BMS** tippen.
+   Die Original-Fardriver-App darf dabei nicht verbunden sein.
+2. **Live** → **● Aufnahme starten**. Die Aufnahme läuft im Hintergrund weiter (Handy in der Tasche, Display aus).
+3. **■ Aufnahme beenden** → das Log erscheint unter **Logs**: Viewer, Overlay, Teilen, in Downloads speichern.
+
+Logs liegen in `Android/data/de.fardriver.logger/files/logs/`. Bricht die App ab, wird die angefangene Aufnahme beim nächsten Start automatisch fertig gespeichert.
+
+## Video-Overlay auf dem Handy
+
+Gleiche Oberfläche wie am PC. Export läuft über den Hardware-Encoder des Handys (WebCodecs). 1080p ist gut machbar, 4K dauert lange und das Handy wird warm. Die fertige MP4 landet in **Filme/Fardriver**.
+
+## Was geloggt wird
+
+| Quelle | Werte |
+|---|---|
+| Controller | Drehzahl, Geschwindigkeit (aus den Radparametern im Controller), Spannung, Batteriestrom, Leistung, Phasenstrom A/C, Motor-/Reglertemperatur, Gas (%, roh, Spannung), Modulation, Gang, SOC, Bremse, Feldschwächung, Rückwärts, Fehlercode, einige Konfigurationswerte |
+| JK-BMS | Spannung, Strom, Leistung, SOC, Zellspannungen, min/max/Differenz, Temperaturen, MOSFET-Temp., Restkapazität, Zyklen, Balancing, Lade-/Entlade-FET |
+| Handy | GPS-Position, GPS-Tempo, Höhe, Genauigkeit |
+
+**Achtung:** Das Fardriver-Protokoll ist nicht offiziell dokumentiert (Grundlage: jackhumbert/fardriver-controllers und Community-Wissen). Werte nach der ersten Fahrt mit der Original-App vergleichen. Das JK-BMS-Protokoll folgt syssi/esphome-jk-bms (JK02, Firmware < 11 und ≥ 11 werden automatisch erkannt).
+
+## Selbst bauen
+
+Android Studio → Projekt öffnen → Build → APK. Oder per GitHub Actions (siehe `.github/workflows/build.yml`): Jeder Push auf `main` baut eine signierte APK und legt sie als Release ab. Für gleichbleibende Signatur (Updates ohne Neuinstallation) die Secrets `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` setzen.

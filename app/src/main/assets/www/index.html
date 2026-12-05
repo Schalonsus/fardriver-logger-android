@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fardriver Log-Viewer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a1a19">
+<link rel="icon" href="icon-192.png">
+<meta name="description" content="Inoffizieller Viewer für Fardriver-Logs aus Worthless Controls (WLOG1) mit BMS-Daten: Diagramme, Zoom, Karte. Läuft komplett im Browser.">
+<style>
+:root{color-scheme:light;--bg:#fcfcfb;--panel:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--grid:#e6e5e1;--line:#d4d3ce;--acc:#2a78d6}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1a1a19;--panel:#222221;--ink:#f0efec;--ink2:#c3c2b7;--grid:#333331;--line:#44443f;--acc:#3987e5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1150px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}#langsw{display:flex;gap:4px;flex-shrink:0}#langsw button{padding:4px 10px;font-size:13px}
+.sub{color:var(--ink2);font-size:13px;margin:0 0 14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button,select{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 11px;font:inherit;font-size:14px;cursor:pointer}
+button.tab{padding:8px 14px;font-size:15px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label.load{margin-left:auto;border:1px dashed var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink2);font-size:14px}
+label.load input{display:none}
+h2{font-size:14px;margin:6px 0 8px;color:var(--ink2);font-weight:600}
+.tiles{margin-bottom:12px}.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:6px}
+.sec{font-size:12px;color:var(--ink2);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px}
+.tile{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:8px 12px}
+.tile b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.tile small{display:block;font-size:11px;color:var(--ink2);margin-top:1px}
+.tile span{font-size:12px;color:var(--ink2)}
+.sticky{position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 0 8px;border-bottom:1px solid var(--grid);margin-bottom:10px}
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;font-size:13px;color:var(--ink2)}
+.tb #rng{font-variant-numeric:tabular-nums;color:var(--ink);margin-left:6px}
+.tb label{margin-left:auto;display:flex;gap:5px;align-items:center;cursor:pointer}
+#ov{width:100%;height:56px;display:block;touch-action:none;border:1px solid var(--grid);border-radius:8px;background:var(--panel);cursor:ew-resize}
+details.box{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+details.box summary{cursor:pointer;font-weight:600;font-size:14px}
+.cat{margin:8px 0 2px;font-size:12px;color:var(--ink2);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 8px;font-size:13px;cursor:pointer;user-select:none;background:var(--bg)}
+.chip input{display:none}
+.chip i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c);background:transparent}
+.chip.on{background:var(--panel);border-color:var(--ink)}
+.chip.on i{background:var(--c)}
+.mini{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+table.cst{font-size:12px;border-collapse:collapse;margin-top:6px}table.cst td{padding:2px 12px 2px 0;color:var(--ink2)}table.cst td:last-child{color:var(--ink);font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border:1px solid var(--grid);border-radius:10px;margin-bottom:10px;padding:8px 10px 4px}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.ph strong{color:var(--ink);font-size:14px}
+.lg{display:flex;gap:12px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.val{font-variant-numeric:tabular-nums;color:var(--ink);margin-left:auto}
+.x{border:0;background:none;color:var(--ink2);padding:0 4px;font-size:16px;line-height:1}
+canvas.ch{width:100%;display:block;touch-action:pan-y;cursor:crosshair}
+#map{width:100%;height:380px;display:block;touch-action:none;border-radius:8px;cursor:grab;background:var(--grid)}
+.mh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.mh strong{margin-right:auto}
+.grad{display:inline-block;width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(215,80%,50%),hsl(120,80%,50%),hsl(25,80%,50%));vertical-align:middle;margin:0 6px}
+[hidden]{display:none!important}#mctl{display:contents}
+.legend{font-size:12px;color:var(--ink2);margin:6px 0 4px}
+.hint{font-size:12px;color:var(--ink2);margin:0 0 10px}
+.drop{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;border:2px dashed var(--line);border-radius:14px;padding:48px 16px;cursor:pointer;background:var(--panel)}.drop input{display:none}.drop b{font-size:18px}.drop span{color:var(--ink2);font-size:13px}.drop.over{border-color:var(--acc)}
+footer{margin:28px 0 8px;font-size:12px;color:var(--ink2);border-top:1px solid var(--grid);padding-top:12px}
+.err{color:#c0392b;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><h1>Fardriver Log-Viewer</h1><div id="langsw"><button data-l="de">DE</button><button data-l="en">EN</button></div></div>
+<p class="sub">Logs aus Worthless Controls (Format WLOG1) direkt im Browser ansehen – ohne die App und ohne Zeilenlimit. Die Dateien bleiben auf deinem Gerät.</p>
+<div id="welcome"><label class="drop"><input type="file" id="f0" accept=".csv,.txt" multiple><b>Log-Dateien hier öffnen</b><span>Tippen zum Auswählen oder Dateien hierher ziehen · mehrere Dateien gleichzeitig möglich</span></label>
+<p style="text-align:center;margin:14px 0 0"><button id="demoBtn">Demo-Log laden (mit BMS-Daten, fiktive GPS-Strecke)</button></p></div>
+<div id="app" hidden>
+<div class="bar" id="tabs"></div>
+<h2 id="tilesH">Kennzahlen</h2>
+<div class="tiles" id="tiles"></div>
+
+<div class="sticky">
+ <div class="tb">
+  <button id="zi" title="Hineinzoomen">＋</button><button id="zo" title="Herauszoomen">－</button>
+  <button id="pl" title="Nach links">◀</button><button id="pr" title="Nach rechts">▶</button>
+  <button id="reset">Alles anzeigen</button><span id="rng"></span>
+  <label><input type="checkbox" id="wz"> Mausrad zoomt</label>
+ </div>
+ <canvas id="ov"></canvas>
+</div>
+<p class="hint">Zoomen: in der Übersicht oben den Bereich aufziehen oder die Ränder verschieben · in den Diagrammen mit der Maus einen Bereich aufziehen (Shift+Ziehen = verschieben) · am Handy mit zwei Fingern zoomen, mit einem Finger verschieben · Strg+Mausrad zoomt ebenfalls.</p>
+
+<details class="box" id="chipsBox" open><summary>Werte auswählen</summary>
+ <div id="chips"></div>
+ <div class="mini"><button id="cDef">Standard</button><button id="cAll">Alle anzeigen</button><button id="cNone">Alle ausblenden</button></div>
+ <div id="cst"></div>
+</details>
+
+<div class="panel" id="mapPanel">
+ <div class="mh"><strong>Strecke</strong><span id="mctl">
+  <label style="font-size:13px;color:var(--ink2)">Färben nach <select id="mby"></select></label>
+  <select id="mlay"><option value="street">Straßenkarte</option><option value="topo">Topografisch</option><option value="sat">Satellit</option><option value="gray">Hellgrau</option><option value="dark">Dunkelgrau</option><option value="otm">OpenTopoMap</option><option value="none">ohne Karte</option></select>
+  <button id="mfit">Ganze Strecke</button><button id="mwin">Auf Auswahl</button><button id="mzi">＋</button><button id="mzo">－</button>
+ </span></div>
+ <div class="legend" id="mnote" hidden></div>
+ <canvas id="map"></canvas>
+ <div class="legend" id="mlegend"></div>
+</div>
+
+<div id="charts"></div>
+</div>
+<div class="err" id="err"></div>
+<footer><a href="overlay.html" data-ov>Neu: Video-Overlay-Editor – Werte ins Fahrtvideo einblenden →</a><br>Inoffizieller Viewer für das WLOG1-Logformat der App „Worthless Controls“ – nicht mit dem App-Entwickler verbunden, ohne Gewähr. Die Logdateien werden nur lokal in deinem Browser gelesen und nicht hochgeladen. Kartenkacheln werden beim Anzeigen direkt von Esri bzw. OpenTopoMap geladen (Kartendaten: © Esri, HERE, Garmin, © OpenStreetMap-Mitwirkende).</footer>
+</div>
+
+<script>
+const DATA=[];
+let LANG="de";try{LANG=localStorage.getItem("lang")||""}catch(e){}if(LANG!=="de"&&LANG!=="en")LANG=(navigator.language||"de").toLowerCase().startsWith("de")?"de":"en";
+const EN={"Neu: Video-Overlay-Editor – Werte ins Fahrtvideo einblenden →": "New: video overlay editor – add values to your ride video →", "Logs aus Worthless Controls (Format WLOG1) direkt im Browser ansehen – ohne die App und ohne Zeilenlimit. Die Dateien bleiben auf deinem Gerät.": "View logs from Worthless Controls (WLOG1 format) right in your browser – without the app and without a row limit. Your files stay on your device.", "Log-Dateien hier öffnen": "Open log files here", "Tippen zum Auswählen oder Dateien hierher ziehen · mehrere Dateien gleichzeitig möglich": "Tap to choose, or drag files here · multiple files at once", "Hineinzoomen": "Zoom in", "Herauszoomen": "Zoom out", "Nach links": "Pan left", "Nach rechts": "Pan right", "Alles anzeigen": "Show entire trip", "Mausrad zoomt": "Mouse wheel zooms", "Zoomen: in der Übersicht oben den Bereich aufziehen oder die Ränder verschieben · in den Diagrammen mit der Maus einen Bereich aufziehen (Shift+Ziehen = verschieben) · am Handy mit zwei Fingern zoomen, mit einem Finger verschieben · Strg+Mausrad zoomt ebenfalls.": "Zoom: drag a range in the overview above or move its edges · in the charts, drag a range with the mouse (Shift+drag = pan) · on a phone, pinch with two fingers to zoom and drag with one finger to pan · Ctrl+mouse wheel also zooms.", "Werte auswählen": "Choose values", "Standard": "Default", "Alle anzeigen": "Select all", "Alle ausblenden": "Select none", "Strecke": "Route", "Färben nach": "Color by", "Straßenkarte": "Street map", "Topografisch": "Topographic", "Satellit": "Satellite", "Hellgrau": "Light gray", "Dunkelgrau": "Dark gray", "ohne Karte": "No map", "Ganze Strecke": "Whole route", "Auf Auswahl": "Zoom to selection", "Inoffizieller Viewer für das WLOG1-Logformat der App „Worthless Controls“ – nicht mit dem App-Entwickler verbunden, ohne Gewähr. Die Logdateien werden nur lokal in deinem Browser gelesen und nicht hochgeladen. Kartenkacheln werden beim Anzeigen direkt von Esri bzw. OpenTopoMap geladen (Kartendaten: © Esri, HERE, Garmin, © OpenStreetMap-Mitwirkende).": "Unofficial viewer for the WLOG1 log format of the “Worthless Controls” app – not affiliated with the app developer, no warranty. Log files are only read locally in your browser and are never uploaded. Map tiles are loaded directly from Esri or OpenTopoMap when displayed (map data: © Esri, HERE, Garmin, © OpenStreetMap contributors).", "Demo-Log laden (mit BMS-Daten, fiktive GPS-Strecke)": "Load demo log (with BMS data, fictional GPS route)", "Demo-Log konnte nicht geladen werden (nur über die veröffentlichte Seite verfügbar, nicht beim lokalen Öffnen).": "Demo log could not be loaded (only available on the published page, not when opened locally).", "Weitere Datei öffnen…": "Open more files…", "{n} Datei(en) konnten nicht gelesen werden (erwartet: WLOG1-CSV mit Kopfzeile).": "{n} file(s) could not be read (expected: WLOG1 CSV with header row).", "Kennzahlen – gewählter Bereich": "Key figures – selected range", "Kennzahlen – ganze Fahrt": "Key figures – whole trip", "Kennzahlen": "Key figures", "Fahrt": "Trip", "Dauer": "Duration", "Zeit in Bewegung": "Time moving", " % der Dauer": " % of duration", "Messpunkte": "Data points", "in Fahrt": "while moving", "Geschwindigkeit & Strecke": "Speed & distance", "Max. Geschw. (Controller)": "Max. speed (controller)", "Max. Geschw. (GPS)": "Max. speed (GPS)", "Ø Geschw. (Controller)": "Avg. speed (controller)", "Ø Geschw. (GPS)": "Avg. speed (GPS)", "Strecke (Controller)": "Distance (controller)", "Strecke (GPS)": "Distance (GPS)", "Antrieb": "Drivetrain", "Max. Drehzahl": "Max. RPM", "Ø Drehzahl": "Avg. RPM", "Max. Leistung": "Max. power", "Ø Leistung": "Avg. power", "Max. Batteriestrom": "Max. battery current", "Ø Batteriestrom": "Avg. battery current", "Max. Phasenstrom": "Max. phase current", "Ø Phasenstrom A": "Avg. phase current A", "Ø Gas": "Avg. throttle", "Energie & Verbrauch": "Energy & consumption", "Energie netto": "Net energy", "Rekuperiert": "Regenerated", "Verbrauch (GPS)": "Consumption (GPS)", "Controller-Energie ÷ GPS-Strecke": "Controller energy ÷ GPS distance", "Verbrauch (Controller-Strecke)": "Consumption (controller distance)", "Strecke aus Controller-Geschw.": "Distance from controller speed", "Energie netto (BMS)": "Net energy (BMS)", "Verbrauch (BMS)": "Consumption (BMS)", "BMS-Energie ÷ GPS-Strecke": "BMS energy ÷ GPS distance", "BMS-Energie ÷ Controller-Strecke": "BMS energy ÷ controller distance", "Akku laut Controller": "Battery (per controller)", "Min. Spannung": "Min. voltage", "Ladestand": "State of charge", "Temperaturen": "Temperatures", "Max. Motortemp.": "Max. motor temp.", "Max. Reglertemp.": "Max. controller temp.", "Min. Zellspannung": "Min. cell voltage", "Zelle ": "Cell ", "Max. Zelldifferenz": "Max. cell difference", "Max. Strom": "Max. current", "Max. Ladestrom": "Max. charge current", "BMS-Strom und -Leistung: Vorzeichen wie beim Controller (Entladen = positiv). Das BMS speichert sie im Log umgekehrt.": "BMS current and power: same sign as the controller (discharging = positive). The BMS stores them the other way round in the log.", "Ø Strom": "Avg. current", "Restkapazität": "Remaining capacity", "U/min": "rpm", "Fahrdaten": "Driving data", "BMS-Zellen": "BMS cells", "Weitere / Konfiguration": "Other / configuration", "alle an/aus": "all on/off", "Konstante Werte in dieser Fahrt ({n}) – nicht als Verlauf darstellbar": "Constant values in this trip ({n}) – cannot be shown as a curve", "-200 (kein Fühler)": "-200 (no sensor)", "Zellspannungen": "Cell voltages", "Zellen": "cells", "ausblenden": "hide", "Geschwindigkeit": "Speed", "Phasenstrom": "Phase current", "Spannung (Controller / BMS)": "Voltage (controller / BMS)", "Ladestand (Controller / BMS)": "State of charge (controller / BMS)", "Zellspannungen min / max": "Cell voltages min / max", "Keine GPS-Strecke aufgezeichnet: {a} verschiedene Position(en) in {b} Messpunkten. Vermutlich hatte die App keinen laufenden Standortzugriff (Standortfreigabe prüfen).": "No GPS route recorded: {a} distinct position(s) in {b} data points. The app probably had no active location access (check the location permission).", "Kartenkacheln nicht ladbar – Internet nötig": "Map tiles could not be loaded – internet required", "Färbung: ": "Color: ", " · grün = Start, rot = Ende": " · green = start, red = end", " · Bereich außerhalb der Auswahl ist abgedunkelt": " · range outside the selection is dimmed", "BMS Temp ": "BMS temp ", "Geschw. (Controller)": "Speed (controller)", "Geschw. (GPS)": "Speed (GPS)", "Drehzahl": "RPM", "Leistung": "Power", "Batteriestrom": "Battery current", "Phasenstrom A": "Phase current A", "Phasenstrom C": "Phase current C", "Spannung": "Voltage", "Gas": "Throttle", "Gas (roh)": "Throttle (raw)", "Gas-Spannung": "Throttle voltage", "Ladestand (SOC)": "State of charge (SOC)", "Motortemperatur": "Motor temperature", "Reglertemperatur": "Controller temperature", "Gang": "Gear", "Bremse aktiv": "Brake active", "Feldschwächung": "Field weakening", "Rückwärts": "Reverse", "Fehler": "Error", "Fehlercode": "Error code", "GPS Breite": "GPS latitude", "GPS Länge": "GPS longitude", "Höhe (GPS)": "Altitude (GPS)", "GPS-Genauigkeit": "GPS accuracy", "BMS Spannung": "BMS voltage", "BMS Strom": "BMS current", "BMS Leistung": "BMS power", "BMS Ladestand (SOC)": "BMS state of charge (SOC)", "BMS Ø-Temperatur": "BMS avg. temperature", "BMS Zelldifferenz": "BMS cell difference", "BMS Restkapazität": "BMS remaining capacity", "BMS Gesamtkapazität": "BMS total capacity", "BMS min. Zellspannung": "BMS min. cell voltage", "BMS max. Zellspannung": "BMS max. cell voltage", "BMS MOSFET-Temp.": "BMS MOSFET temp.", "BMS Lade-FET": "BMS charge FET", "BMS Entlade-FET": "BMS discharge FET", "BMS Zyklen": "BMS cycles", "BMS Zellenzahl": "BMS cell count", "BMS Balancing": "BMS balancing", "Zelle min.": "Cell min.", "Zelle max.": "Cell max.", "Schwächste Zelle (Nr.)": "Weakest cell (no.)"};
+function tx(k){return LANG==="en"&&EN[k]!==undefined?EN[k]:k}
+const LOC=()=>LANG==="en"?"en-US":"de-DE";
+const META={
+ speed:["Geschw. (Controller)","km/h"],gps_speed:["Geschw. (GPS)","km/h"],rpm:["Drehzahl","U/min"],power:["Leistung","kW",.001],
+ current:["Batteriestrom","A"],phaseA:["Phasenstrom A","A"],phaseC:["Phasenstrom C","A"],voltage:["Spannung","V"],
+ throttle:["Gas","%"],throttleRaw:["Gas (roh)",""],throttleV:["Gas-Spannung","V"],modulation:["Modulation",""],soc:["Ladestand (SOC)","%"],
+ motorTemp:["Motortemperatur","°C"],ctrlTemp:["Reglertemperatur","°C"],gear:["Gang",""],brakeActive:["Bremse aktiv",""],
+ fieldWeakening:["Feldschwächung",""],reversing:["Rückwärts",""],xsControl:["xsControl",""],hasError:["Fehler",""],errorCode:["Fehlercode",""],
+ gps_lat:["GPS Breite","°"],gps_lng:["GPS Länge","°"],gps_alt:["Höhe (GPS)","m"],gps_accuracy:["GPS-Genauigkeit","m"],
+ bms_voltage:["BMS Spannung","V"],bms_current:["BMS Strom","A"],bms_power:["BMS Leistung","kW",.001],bms_soc:["BMS Ladestand (SOC)","%"],bms_avgTemp:["BMS Ø-Temperatur","°C"],
+ bms_cellDelta:["BMS Zelldifferenz","mV"],bms_remainCap:["BMS Restkapazität","Ah"],bms_totalCap:["BMS Gesamtkapazität","Ah"],bms_minCellV:["BMS min. Zellspannung","V"],bms_maxCellV:["BMS max. Zellspannung","V"],
+ bms_mosfetTemp:["BMS MOSFET-Temp.","°C"],bms_chargeFet:["BMS Lade-FET",""],bms_dischargeFet:["BMS Entlade-FET",""],bms_cycles:["BMS Zyklen",""],bms_cellCount:["BMS Zellenzahl",""],bms_balancing:["BMS Balancing",""],
+ bms_cellMin:["Zelle min.","V"],bms_cellMax:["Zelle max.","V"],bms_cellWeak:["Schwächste Zelle (Nr.)",""]};
+const CATS=[["Fahrdaten",["speed","rpm","power","current","phaseA","phaseC","voltage","throttle","throttleRaw","throttleV","modulation","soc"]],
+ ["Temperaturen",["motorTemp","ctrlTemp"]],["Status",["gear","brakeActive","fieldWeakening","reversing","xsControl","hasError","errorCode"]],
+ ["GPS",["gps_speed","gps_alt","gps_accuracy","gps_lat","gps_lng"]],
+ ["BMS",["bms_voltage","bms_current","bms_power","bms_soc","bms_cellMin","bms_cellMax","bms_cellWeak","bms_cellDelta","bms_remainCap","bms_minCellV","bms_maxCellV","bms_avgTemp","bms_mosfetTemp","bms_cycles","bms_balancing","bms_chargeFet","bms_dischargeFet"]]];
+const ORDER=["speed","gps_speed","power","bms_power","current","bms_current","phaseA","phaseC","voltage","bms_voltage","rpm","throttle","motorTemp","ctrlTemp","soc","bms_soc","bms_cellMin","bms_cellMax","bms_cellDelta","bms_remainCap","bms_cellWeak","bms_minCellV","bms_maxCellV","bms_avgTemp","bms_mosfetTemp","bms_cycles","bms_balancing","bms_chargeFet","bms_dischargeFet","throttleRaw","throttleV","modulation","gear","brakeActive","fieldWeakening","reversing","xsControl","hasError","errorCode","gps_alt","gps_accuracy","gps_lat","gps_lng"];
+const DEFAULT=["speed","gps_speed","power","current","phaseA","voltage","bms_voltage","rpm","throttle","motorTemp","ctrlTemp","soc","bms_soc","bms_current","bms_cellMin","bms_cellMax","bms_cellDelta"];
+const GROUPS={speed:{t:"Geschwindigkeit",m:["speed","gps_speed"]},phase:{t:"Phasenstrom",m:["phaseA","phaseC"]},temp:{t:"Temperaturen",m:["motorTemp","ctrlTemp"]},volt:{t:"Spannung (Controller / BMS)",m:["voltage","bms_voltage"]},soc:{t:"Ladestand (Controller / BMS)",m:["soc","bms_soc"]},cellsmm:{t:"Zellspannungen min / max",m:["bms_cellMin","bms_cellMax"]}};
+const PAL=[["#2a78d6","#3987e5"],["#eb6834","#d95926"],["#1baf7a","#199e70"],["#eda100","#c98500"],["#e87ba4","#d55181"],["#008300","#0ca30c"],["#6250d6","#9085e9"],["#0e7c86","#2aa5b0"]];
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const isDark=()=>matchMedia("(prefers-color-scheme:dark)").matches;
+const D=()=>DATA[cur];
+const meta=k=>{let m=META[k];if(m)return{label:tx(m[0]),unit:tx(m[1]),sc:m[2]||1};
+ const b=k.match(/^bms(\d?)_(.+)$/);if(b){const n=b[2],sfx=b[1]?" (BMS "+b[1]+")":"";if(m=META["bms_"+n])return{label:tx(m[0])+sfx,unit:tx(m[1]),sc:m[2]||1};let c=n.match(/^cell(\d+)$/);if(c)return{label:tx("Zelle ")+c[1]+sfx,unit:"V",sc:1};c=n.match(/^temp(\d+)$/);if(c)return{label:tx("BMS Temp ")+c[1]+sfx,unit:"°C",sc:1}}
+ return{label:k,unit:"",sc:1}};
+const gidOf=k=>{if(/^bms\d?_cell\d+$/.test(k))return"cellsall";for(const g in GROUPS)if(GROUPS[g].m.includes(k))return g;return k};
+const rank=k=>{const i=ORDER.indexOf(k);return i<0?1000:i};
+const colorOf=k=>{const cm=k.match(/^bms\d?_cell(\d+)$/);if(cm)return`hsl(${(cm[1]*137.5)%360},65%,${isDark()?62:45}%)`;let i=ORDER.indexOf(k);if(i<0)i=ORDER.length+[...k].reduce((s,c)=>s+c.charCodeAt(0),0);return PAL[i%8][isDark()?1:0]};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function lower(a,t){let lo=0,hi=a.length-1;while(lo<hi){const m=(lo+hi)>>1;a[m]<t?lo=m+1:hi=m}return lo}
+function niceStep(r){const e=Math.pow(10,Math.floor(Math.log10(r))),f=r/e;return(f<1.5?1:f<3?2:f<7?5:10)*e}
+const TS=[.1,.2,.5,1,2,5,10,15,30,60,120,300,600,1200,1800,3600];
+function timeStep(r){for(const s of TS)if(s>=r)return s;return 3600}
+function fmt(v){if(!isFinite(v))return"–";const a=Math.abs(v);return a>=1000?v.toFixed(0):a>=100?v.toFixed(0):a>=10?v.toFixed(1).replace(/\.0$/,''):v.toFixed(2).replace(/0$/,'').replace(/\.$/,'')}
+function fmtT(t,dec){const m=Math.floor(t/60),s=t-m*60;return m+":"+(dec?s.toFixed(1).padStart(4,'0'):String(Math.floor(s)).padStart(2,'0'))}
+
+let cur=0,view=null,hoverT=null,sel=new Set(DEFAULT),panels=[],raf=0;
+const T=()=>{const d=D();return d.t[d.n-1]};
+const dom=()=>view||[0,T()];
+function redraw(){if(!DATA.length)return;if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawCharts();drawMap();drawOv()})}
+function setView(a,b){
+ const total=T(),minW=Math.min(total,1.5);let w=clamp(b-a,minW,total);a=clamp(a,0,total-w);
+ view=w>=total-1e-6?null:[a,a+w];MP.dirty=true;onView();redraw()}
+function onView(){renderStats();const [a,b]=dom();$("rng").textContent=fmtT(a)+" – "+fmtT(b)+"  ("+fmtT(b-a)+" min)"}
+
+/* ---------- Daten laden ---------- */
+function parseWlog(text){
+ const L=text.split(/\r?\n/);let i=0;while(i<L.length&&L[i].startsWith('#'))i++;
+ const tags={};let nb=0;
+ const head=L[i].split(',').map(h=>{const m=h.match(/^([A-Z]+)_([^_]+)_(.+)$/);if(!m)return h;if(m[1]==="FD"||m[1]==="VESC")return m[3];
+  const id=m[1]+"_"+m[2];if(!(id in tags))tags[id]=nb++?"bms"+nb+"_":"bms_";return tags[id]+m[3]});
+ const cols=head.map(()=>[]);let n=0;
+ for(let j=i+1;j<L.length;j++){if(!L[j])continue;const p=L[j].split(',');for(let c=0;c<head.length;c++)cols[c].push(parseFloat(p[c]));n++}
+ const ti=head.indexOf("elapsed_s");let t;
+ if(ti>=0)t=cols[ti];else{const k=head.indexOf("timestamp");t=cols[k].map(v=>(v-cols[k][0])/1000)}
+ const r={name:"",n,t,ch:{},cst:{}};
+ head.forEach((h,c)=>{if(h==="timestamp"||h==="elapsed_s")return;const a=cols[c];let v=false;for(let q=1;q<n;q++)if(a[q]!==a[0]){v=true;break}
+  if(v)r.ch[h]=a;else r.cst[h]=a[0]});
+ const cc=head.map((h,c)=>/^bms_cell\d+$/.test(h)&&cols[c].some(v=>v>0.5)?c:-1).filter(c=>c>=0);
+ if(cc.length>1){const mn=new Array(n),mx=new Array(n),wk=new Array(n);
+  for(let q=0;q<n;q++){let lo=Infinity,hi=-Infinity,w=0;cc.forEach(c=>{const v=cols[c][q];if(v>0.5){if(v<lo){lo=v;w=parseInt(head[c].match(/\d+$/)[0])}if(v>hi)hi=v}});mn[q]=isFinite(lo)?lo:NaN;mx[q]=isFinite(hi)?hi:NaN;wk[q]=w}
+  r.ch.bms_cellMin=mn;r.ch.bms_cellMax=mx;r.ch.bms_cellWeak=wk}
+ if(r.ch.bms_current){let dot=0;const cu=r.ch.current,bc=r.ch.bms_current;if(cu){for(let q=0;q<n;q++){const x=cu[q]*bc[q];if(isFinite(x))dot+=x}}
+  if(!cu||dot<0){const neg=a=>a.map(v=>-v);r.ch.bms_current=neg(bc);if(r.ch.bms_power)r.ch.bms_power=neg(r.ch.bms_power);r.bmsFlipped=true}}
+ const la=r.ch.gps_lat,lo=r.ch.gps_lng,u=new Set();if(la&&lo)for(let q=0;q<n;q++)if(la[q]||lo[q])u.add(la[q]+","+lo[q]);
+ r.gpsPos=u.size;r.gpsOK=u.size>=10;
+ return r}
+
+/* ---------- Kennzahlen ---------- */
+function renderStats(){
+ const d=D(),[a,b]=dom(),i0=Math.max(0,lower(d.t,a)),i1=Math.min(d.n-1,lower(d.t,b)),c=d.ch;
+ const mx=k=>{if(!c[k])return null;let m=-Infinity;for(let i=i0;i<=i1;i++)if(c[k][i]>m)m=c[k][i];return m};
+ const mn=k=>{if(!c[k])return null;let m=Infinity;for(let i=i0;i<=i1;i++)if(c[k][i]<m)m=c[k][i];return m};
+ let e=0,reg=0,dist=0,gdist=0,eB=0,T0=0,T1=0;
+ const AK=["speed","gps_speed","rpm","throttle","current","phaseA","power","bms_current"].filter(k=>c[k]),S={};AK.forEach(k=>S[k]={a:0,m:0});
+ const mov=i=>c.rpm?c.rpm[i]>50:(c.speed?c.speed[i]>1:true);
+ for(let i=Math.max(1,i0+1);i<=i1;i++){const dt=d.t[i]-d.t[i-1];if(c.power){const p=c.power[i];e+=p*dt/3600;if(p<0)reg-=p*dt/3600}if(c.bms_power)eB+=c.bms_power[i]*dt/3600;if(c.speed)dist+=c.speed[i]*dt/3600;if(c.gps_speed)gdist+=c.gps_speed[i]*dt/3600;
+  const mv=mov(i);T0+=dt;if(mv)T1+=dt;AK.forEach(k=>{const v=c[k][i];if(isFinite(v)){S[k].a+=v*dt;if(mv)S[k].m+=v*dt}})}
+ const secs=[];let cs=null;const sec=(n,note)=>{cs={n:tx(n),t:[],note};secs.push(cs)};
+ const add=(l,v,sub)=>{if(v!==null&&v!==undefined)cs.t.push([tx(l),v,sub?tx(sub):sub])};
+ const f=(v,u,dec=0)=>v===null?null:v.toFixed(dec)+" "+u;
+ const avg=(l,k,u,dec,sc=1)=>{if(!S[k]||T0<=0)return;add(l,(S[k].a/T0*sc).toFixed(dec)+" "+u,T1>0?tx("in Fahrt")+": "+(S[k].m/T1*sc).toFixed(dec)+" "+u:null)};
+ sec("Fahrt");
+ add("Dauer",fmtT(d.t[i1]-d.t[i0])+" min");
+ if(c.rpm||c.speed)add("Zeit in Bewegung",fmtT(T1)+" min",T0>0?Math.round(T1/T0*100)+tx(" % der Dauer"):null);
+ add("Messpunkte",(i1-i0+1).toLocaleString(LOC()));
+ sec("Geschwindigkeit & Strecke");
+ add("Max. Geschw. (Controller)",f(mx("speed"),"km/h"));if(d.gpsOK)add("Max. Geschw. (GPS)",f(mx("gps_speed"),"km/h"));
+ avg("Ø Geschw. (Controller)","speed","km/h",1);if(d.gpsOK)avg("Ø Geschw. (GPS)","gps_speed","km/h",1);
+ if(c.speed)add("Strecke (Controller)",dist.toFixed(2)+" km");
+ if(c.gps_speed&&d.gpsOK)add("Strecke (GPS)",gdist.toFixed(2)+" km");
+ sec("Antrieb");
+ add("Max. Drehzahl",f(mx("rpm"),tx("U/min")));avg("Ø Drehzahl","rpm",tx("U/min"),0);
+ add("Max. Leistung",c.power?(mx("power")/1000).toFixed(1)+" kW":null);avg("Ø Leistung","power","kW",2,.001);
+ add("Max. Batteriestrom",f(mx("current"),"A"));avg("Ø Batteriestrom","current","A",1);
+ add("Max. Phasenstrom",f(mx("phaseA"),"A"));avg("Ø Phasenstrom A","phaseA","A",1);
+ avg("Ø Gas","throttle","%",1);
+ sec("Energie & Verbrauch");
+ if(c.power){add("Energie netto",(e/1000).toFixed(3)+" kWh");add("Rekuperiert",(reg/1000).toFixed(3)+" kWh")}
+ if(c.gps_speed&&d.gpsOK&&c.power&&gdist>.2)add("Verbrauch (GPS)",(e/gdist).toFixed(0)+" Wh/km","Controller-Energie ÷ GPS-Strecke");
+ if(c.power&&dist>.2)add("Verbrauch (Controller-Strecke)",(e/dist).toFixed(0)+" Wh/km","Strecke aus Controller-Geschw.");
+ if(c.bms_power){add("Energie netto (BMS)",(eB/1000).toFixed(3)+" kWh");const bd=d.gpsOK?gdist:dist;if(bd>.2)add("Verbrauch (BMS)",(eB/bd).toFixed(0)+" Wh/km",d.gpsOK?"BMS-Energie ÷ GPS-Strecke":"BMS-Energie ÷ Controller-Strecke")}
+ sec("Akku laut Controller");
+ add("Min. Spannung",f(mn("voltage"),"V",1));add("Ladestand",c.soc?c.soc[i0].toFixed(0)+" → "+c.soc[i1].toFixed(0)+" %":null);
+ sec("Temperaturen");
+ add("Max. Motortemp.",f(mx("motorTemp"),"°C"));add("Max. Reglertemp.",f(mx("ctrlTemp"),"°C"));
+ sec("BMS",d.bmsFlipped?tx("BMS-Strom und -Leistung: Vorzeichen wie beim Controller (Entladen = positiv). Das BMS speichert sie im Log umgekehrt."):null);
+ if(c.bms_cellMin){const m=mn("bms_cellMin");let wi=i0;for(let i=i0;i<=i1;i++)if(c.bms_cellMin[i]===m){wi=i;break}add("Min. Zellspannung",m.toFixed(3)+" V",tx("Zelle ")+c.bms_cellWeak[wi])}
+ if(c.bms_cellDelta)add("Max. Zelldifferenz",mx("bms_cellDelta").toFixed(0)+" mV");
+ if(c.bms_current){add("Max. Strom",mx("bms_current").toFixed(0)+" A");if(mn("bms_current")<-1)add("Max. Ladestrom",(-mn("bms_current")).toFixed(0)+" A")}
+ avg("Ø Strom","bms_current","A",1);
+ if(c.bms_voltage)add("Min. Spannung",mn("bms_voltage").toFixed(1)+" V");
+ if(c.bms_soc)add("Ladestand",c.bms_soc[i0].toFixed(0)+" → "+c.bms_soc[i1].toFixed(0)+" %");
+ if(c.bms_remainCap)add("Restkapazität",c.bms_remainCap[i0].toFixed(1)+" → "+c.bms_remainCap[i1].toFixed(1)+" Ah");
+ $("tiles").innerHTML=secs.filter(x=>x.t.length).map(x=>`<div class="sec">${x.n}</div><div class="tg">${x.t.map(([l,v,sb])=>`<div class="tile"><span>${l}</span><b>${v}</b>${sb?`<small>${sb}</small>`:""}</div>`).join("")}</div>${x.note?`<div class="legend">${x.note}</div>`:""}`).join("");
+ $("tilesH").textContent=tx(view?"Kennzahlen – gewählter Bereich":"Kennzahlen – ganze Fahrt")}
+
+/* ---------- Tabs / Chips ---------- */
+function tabs(){
+ $("tabs").innerHTML="";
+ DATA.forEach((d,i)=>{const b=document.createElement("button");b.className="tab";b.textContent=d.file?niceName(d.file):d.name;b.setAttribute("aria-pressed",i===cur);b.onclick=()=>{cur=i;fresh()};$("tabs").appendChild(b)});
+ const l=document.createElement("label");l.className="load";l.innerHTML=tx('Weitere Datei öffnen…')+'<input type="file" accept=".csv,.txt" multiple>';
+ l.querySelector("input").onchange=e=>{addFiles(e.target.files);e.target.value=""};
+ $("tabs").appendChild(l)}
+function niceName(n){const m=n.match(/_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.\w+$/);return m?(LANG==="en"?`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`:`${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}`):n.replace(/\.\w+$/,"").slice(0,24)}
+async function addFiles(list){
+ const files=[...list];if(!files.length)return;let first=-1,bad=0;
+ for(const f of files){try{const r=parseWlog(await f.text());if(!r.n||!r.t.length)throw 0;r.name=niceName(f.name);r.file=f.name;DATA.push(r);if(first<0)first=DATA.length-1}catch(x){bad++}}
+ $("err").textContent=bad?tx("{n} Datei(en) konnten nicht gelesen werden (erwartet: WLOG1-CSV mit Kopfzeile).").replace("{n}",bad):"";
+ if(first>=0){cur=first;sel=new Set(DEFAULT.filter(k=>D().ch[k]&&(k!=="gps_speed"||D().gpsOK)));fresh()}}
+$("demoBtn").onclick=async()=>{try{const r=await fetch("demo-log.csv");if(!r.ok)throw 0;addFiles([new File([await r.text()],"Demo-Log.csv")])}catch(x){$("err").textContent=tx("Demo-Log konnte nicht geladen werden (nur über die veröffentlichte Seite verfügbar, nicht beim lokalen Öffnen).")}};
+$("f0").onchange=e=>{addFiles(e.target.files);e.target.value=""};
+addEventListener("dragover",e=>{e.preventDefault();$("welcome").firstElementChild.classList.add("over")});
+addEventListener("dragleave",()=>$("welcome").firstElementChild.classList.remove("over"));
+addEventListener("drop",e=>{e.preventDefault();$("welcome").firstElementChild.classList.remove("over");addFiles(e.dataTransfer.files)});
+function sortedKeys(d){return Object.keys(d.ch).sort((a,b)=>rank(a)-rank(b)||(a<b?-1:1))}
+function buildChips(){
+ const d=D(),keys=sortedKeys(d),used=new Set(),box=$("chips");box.innerHTML="";
+ const cats=CATS.map(([n,ks])=>[n,ks.filter(k=>d.ch[k])]);
+ const isCell=k=>/^bms\d?_cell\d+$/.test(k);cats.push(["BMS-Zellen",keys.filter(isCell)]);
+ const known=new Set(CATS.flatMap(c=>c[1]));cats.push(["Weitere / Konfiguration",keys.filter(k=>!known.has(k)&&!isCell(k))]);
+ cats.forEach(([n,ks])=>{if(!ks.length)return;const h=document.createElement("div");h.className="cat";h.textContent=tx(n);box.appendChild(h);
+  const w=document.createElement("div");w.className="chips";box.appendChild(w);
+  ks.forEach(k=>{const m=meta(k),l=document.createElement("label");l.className="chip"+(sel.has(k)?" on":"");l.style.setProperty("--c",colorOf(k));l.title=k;
+   l.innerHTML=`<input type="checkbox" ${sel.has(k)?"checked":""}><i></i>${m.label}${m.unit?` <span style="color:var(--ink2)">${m.unit}</span>`:""}`;
+   l.querySelector("input").onchange=e=>{e.target.checked?sel.add(k):sel.delete(k);l.classList.toggle("on",e.target.checked);buildPanels();redraw()};w.appendChild(l)});
+  if(n==="BMS-Zellen"){const bt=document.createElement("button");bt.textContent=tx("alle an/aus");bt.style.cssText="padding:3px 9px;font-size:12px";bt.onclick=()=>{const all=ks.every(k=>sel.has(k));ks.forEach(k=>all?sel.delete(k):sel.add(k));buildChips();buildPanels();redraw()};w.appendChild(bt)}});
+ const cs=Object.entries(d.cst);$("cst").innerHTML=cs.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--ink2)">${tx("Konstante Werte in dieser Fahrt ({n}) – nicht als Verlauf darstellbar").replace("{n}",cs.length)}</summary><table class="cst">${cs.map(([k,v])=>`<tr><td>${meta(k).label}</td><td>${v===-200?tx("-200 (kein Fühler)"):v}</td></tr>`).join("")}</table></details>`:""}
+$("cDef").onclick=()=>{sel=new Set(DEFAULT.filter(k=>D().ch[k]&&(k!=="gps_speed"||D().gpsOK)));buildChips();buildPanels();redraw()};
+$("cAll").onclick=()=>{sel=new Set(Object.keys(D().ch).filter(k=>!/^gps_l/.test(k)));buildChips();buildPanels();redraw()};
+$("cNone").onclick=()=>{sel=new Set();buildChips();buildPanels();redraw()};
+
+/* ---------- Diagramme ---------- */
+const M={l:48,r:8,t:6,b:18},PH=140;
+function buildPanels(){
+ const d=D(),host=$("charts");host.innerHTML="";panels=[];
+ const byG={};[...sel].filter(k=>d.ch[k]).forEach(k=>{(byG[gidOf(k)]=byG[gidOf(k)]||[]).push(k)});
+ Object.entries(byG).map(([g,ks])=>[g,ks.sort((a,b)=>rank(a)-rank(b))]).sort((a,b)=>rank(a[1][0])-rank(b[1][0])).forEach(([g,keys])=>{
+  const m0=meta(keys[0]);const title=keys.length>1?(GROUPS[g]?tx(GROUPS[g].t):g==="cellsall"?tx("Zellspannungen"):m0.label):m0.label;
+  const el=document.createElement("div");el.className="panel";
+  const lg=keys.length>8?`<span class="lg">${keys.length} ${tx("Zellen")}</span>`:keys.length>1?'<span class="lg">'+keys.map(k=>`<span><i style="background:${colorOf(k)}"></i>${meta(k).label}</span>`).join("")+'</span>':'';
+  el.innerHTML=`<div class="ph"><strong>${title}${m0.unit?` <span style="font-weight:400;color:var(--ink2)">(${m0.unit})</span>`:""}</strong>${lg}<span class="val"></span><button class="x" title="${tx("ausblenden")}">×</button></div><canvas class="ch"></canvas>`;
+  host.appendChild(el);
+  const o={keys,c:el.querySelector("canvas"),val:el.querySelector(".val"),oc:document.createElement("canvas"),key:null,drag:null};
+  el.querySelector(".x").onclick=()=>{keys.forEach(k=>sel.delete(k));buildChips();buildPanels();redraw()};
+  bindChart(o);panels.push(o)})}
+function drawChart(o){
+ const d=D(),c=o.c,dpr=devicePixelRatio||1,w=c.clientWidth||600,h=PH,[t0,t1]=dom();
+ const pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+ const key=[cur,t0,t1,w,dpr,isDark(),o.keys.join()].join("|");
+ if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph;o.key=null}c.style.height=h+"px";
+ if(o.key!==key){
+  o.oc.width=pw;o.oc.height=ph;const g=o.oc.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const i0=Math.max(0,lower(d.t,t0)-1),i1=Math.min(d.n-1,lower(d.t,t1)+1),W=w-M.l-M.r,H=h-M.t-M.b;
+  let lo=Infinity,hi=-Infinity;const sc=meta(o.keys[0]).sc;
+  o.keys.forEach(k=>{const a=d.ch[k],s=meta(k).sc;for(let i=i0;i<=i1;i++){const v=a[i]*s;if(v<lo)lo=v;if(v>hi)hi=v}});
+  if(!isFinite(lo)){lo=0;hi=1}if(lo>0&&o.keys.some(k=>/^(speed|gps_speed|power|current|phaseA|phaseC|rpm|throttle|bms_cellDelta|bms_remainCap)$/.test(k)))lo=0;
+  if(hi-lo<1e-6){hi=lo+1;lo-=1}
+  const pad=(hi-lo)*.06;if(lo!==0)lo-=pad;hi+=pad;
+  const X=t=>M.l+(t-t0)/(t1-t0)*W,Y=v=>M.t+H-(v-lo)/(hi-lo)*H;
+  g.font="11px system-ui";g.fillStyle=css("--ink2");g.strokeStyle=css("--grid");g.lineWidth=1;g.textAlign="right";
+  const st=niceStep((hi-lo)/4);for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){const y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(M.l,y);g.lineTo(w-M.r,y);g.stroke();g.fillText(fmt(v),M.l-6,y+4)}
+  g.textAlign="center";const ts=timeStep((t1-t0)/6);for(let t=Math.ceil(t0/ts)*ts;t<=t1+1e-9;t+=ts){const x=Math.round(X(t))+.5;g.beginPath();g.moveTo(x,M.t+H);g.lineTo(x,M.t+H+3);g.stroke();g.fillText(fmtT(t,ts<1),x,h-4)}
+  o.keys.forEach(k=>{const a=d.ch[k],s=meta(k).sc;g.strokeStyle=colorOf(k);g.lineWidth=1.6;g.lineJoin="round";g.beginPath();
+   const span=i1-i0,px=Math.max(1,Math.floor(W));
+   if(span>px*2){const per=span/px;let first=true;for(let q=0;q<px;q++){const s0=i0+Math.floor(q*per),e0=Math.min(i1,i0+Math.floor((q+1)*per));let mn=Infinity,mx=-Infinity;for(let i=s0;i<=e0;i++){const v=a[i]*s;if(v<mn)mn=v;if(v>mx)mx=v}const x=M.l+q;if(first){g.moveTo(x,Y(mn));first=false}else g.lineTo(x,Y(mn));g.lineTo(x,Y(mx))}}
+   else{for(let i=i0;i<=i1;i++){const x=X(d.t[i]),y=Y(a[i]*s);i===i0?g.moveTo(x,y):g.lineTo(x,y)}}
+   g.stroke();
+   if(span<W/6){g.fillStyle=colorOf(k);for(let i=i0;i<=i1;i++){g.beginPath();g.arc(X(d.t[i]),Y(a[i]*s),2,0,7);g.fill()}}});
+  o.geo={t0,t1,lo,hi,W,H};o.key=key}
+ const g=c.getContext("2d");g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);g.drawImage(o.oc,0,0);g.setTransform(dpr,0,0,dpr,0,0);
+ const G=o.geo,X=t=>M.l+(t-G.t0)/(G.t1-G.t0)*G.W,Y=v=>M.t+G.H-(v-G.lo)/(G.hi-G.lo)*G.H;
+ if(o.drag){g.fillStyle=css("--acc");g.globalAlpha=.18;g.fillRect(Math.min(o.drag.x0,o.drag.x1),M.t,Math.abs(o.drag.x1-o.drag.x0),G.H);g.globalAlpha=1}
+ let txt="";
+ if(hoverT!==null&&hoverT>=G.t0&&hoverT<=G.t1){const i=Math.min(d.n-1,lower(d.t,hoverT)),x=X(d.t[i]);
+  g.strokeStyle=css("--ink2");g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,M.t);g.lineTo(x,M.t+G.H);g.stroke();g.setLineDash([]);
+  o.keys.forEach(k=>{const v=d.ch[k][i]*meta(k).sc;g.fillStyle=colorOf(k);g.strokeStyle=css("--panel");g.lineWidth=2;g.beginPath();g.arc(x,Y(v),4,0,7);g.stroke();g.fill()});
+  if(o.keys.length>4){let a=Infinity,b=-Infinity,ka=o.keys[0],kb=o.keys[0];o.keys.forEach(k=>{const v=d.ch[k][i];if(v<a){a=v;ka=k}if(v>b){b=v;kb=k}});const u=meta(o.keys[0]).unit;txt=fmtT(d.t[i],true)+" · min "+meta(ka).label+" "+fmt(a)+" "+u+" · max "+meta(kb).label+" "+fmt(b)+" "+u}
+  else txt=fmtT(d.t[i],true)+" · "+o.keys.map(k=>{const m=meta(k);return(o.keys.length>1?m.label+" ":"")+fmt(d.ch[k][i]*m.sc)+(m.unit?" "+m.unit:"")}).join(" · ")}
+ o.val.textContent=txt}
+function drawCharts(){panels.forEach(drawChart)}
+const xToT=(x,w,v)=>{v=v||dom();return v[0]+(v[1]-v[0])*clamp((x-M.l)/(w-M.l-M.r),0,1)};
+function bindChart(o){
+ const c=o.c,ptrs=new Map();let st=null;
+ const rx=e=>e.clientX-c.getBoundingClientRect().left;
+ c.addEventListener("pointerdown",e=>{c.setPointerCapture(e.pointerId);const x=rx(e),w=c.clientWidth;ptrs.set(e.pointerId,x);
+  if(e.pointerType==="mouse"){st={mode:e.shiftKey?"pan":"box",x0:x,v:dom().slice(),w};if(st.mode==="box")o.drag={x0:x,x1:x}}
+  else if(ptrs.size===1){st={mode:"touch",x0:x,v:dom().slice(),w};hoverT=xToT(x,w);redraw()}
+  else if(ptrs.size===2){const [p,q]=[...ptrs.values()];st={mode:"pinch",d0:Math.abs(p-q)||1,v:dom().slice(),w,c0:xToT((p+q)/2,w)}}});
+ c.addEventListener("pointermove",e=>{const x=rx(e),w=c.clientWidth;if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,x);
+  if(!st){if(e.pointerType==="mouse"){hoverT=xToT(x,w);redraw()}return}
+  const [v0,v1]=st.v,pw=w-M.l-M.r;
+  if(st.mode==="box"){o.drag.x1=x;hoverT=xToT(x,w);redraw()}
+  else if(st.mode==="pan"||(st.mode==="touch"&&view)){const dt=-(x-st.x0)/pw*(v1-v0);setView(v0+dt,v1+dt)}
+  else if(st.mode==="touch"){hoverT=xToT(x,w);redraw()}
+  else if(st.mode==="pinch"&&ptrs.size>=2){const [p,q]=[...ptrs.values()],f=st.d0/(Math.abs(p-q)||1);setView(st.c0-(st.c0-v0)*f,st.c0+(v1-st.c0)*f)}});
+ const end=e=>{ptrs.delete(e.pointerId);
+  if(st&&st.mode==="box"&&o.drag){if(Math.abs(o.drag.x1-o.drag.x0)>8){const a=xToT(o.drag.x0,c.clientWidth),b=xToT(o.drag.x1,c.clientWidth);setView(Math.min(a,b),Math.max(a,b))}o.drag=null;redraw()}
+  if(!ptrs.size)st=null;else if(st&&st.mode==="pinch"){st=null}};
+ c.addEventListener("pointerup",end);c.addEventListener("pointercancel",end);
+ c.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&!st){hoverT=null;redraw()}});
+ c.addEventListener("dblclick",()=>setView(0,T()));
+ c.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey||$("wz").checked))return;e.preventDefault();const t=xToT(rx(e),c.clientWidth),f=Math.exp(e.deltaY*.0018),[a,b]=dom();setView(t-(t-a)*f,t+(b-t)*f)},{passive:false})}
+
+/* ---------- Übersicht ---------- */
+const OP=8;let ovc=document.createElement("canvas"),ovKey=null;
+function drawOv(){
+ const c=$("ov"),d=D(),dpr=devicePixelRatio||1,w=c.clientWidth||600,h=56;
+ if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);ovKey=null}
+ const k=d.ch.speed?"speed":Object.keys(d.ch)[0],key=[cur,w,dpr,isDark(),k].join();
+ if(ovKey!==key){ovc.width=c.width;ovc.height=c.height;const g=ovc.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const a=d.ch[k],W=w-2*OP;let lo=Infinity,hi=-Infinity;for(let i=0;i<d.n;i++){if(a[i]<lo)lo=a[i];if(a[i]>hi)hi=a[i]}if(hi===lo)hi=lo+1;
+  g.fillStyle=colorOf(k);g.globalAlpha=.55;const per=d.n/W,Y=v=>6+(h-12)*(1-(v-lo)/(hi-lo));
+  for(let q=0;q<W;q++){const s=Math.floor(q*per),e=Math.min(d.n-1,Math.floor((q+1)*per));let mn=Infinity,mx=-Infinity;for(let i=s;i<=e;i++){if(a[i]<mn)mn=a[i];if(a[i]>mx)mx=a[i]}g.fillRect(OP+q,Y(mx),1,Math.max(1,Y(mn)-Y(mx)))}
+  g.globalAlpha=1;ovKey=key}
+ const g=c.getContext("2d");g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.drawImage(ovc,0,0);g.setTransform(dpr,0,0,dpr,0,0);
+ const tot=T(),W=w-2*OP,xs=t=>OP+t/tot*W;
+ if(view){const xa=xs(view[0]),xb=xs(view[1]);g.fillStyle=css("--bg");g.globalAlpha=.7;g.fillRect(0,0,xa,h);g.fillRect(xb,0,w-xb,h);g.globalAlpha=1;
+  g.strokeStyle=css("--acc");g.lineWidth=2;g.strokeRect(xa,1,xb-xa,h-2);g.fillStyle=css("--acc");g.fillRect(xa-3,h/2-10,6,20);g.fillRect(xb-3,h/2-10,6,20)}
+ if(hoverT!==null){g.strokeStyle=css("--ink2");g.lineWidth=1;g.beginPath();g.moveTo(xs(hoverT)+.5,0);g.lineTo(xs(hoverT)+.5,h);g.stroke()}}
+(function(){const c=$("ov");let m=null;
+ const tAt=e=>{const r=c.getBoundingClientRect();return clamp((e.clientX-r.left-OP)/(r.width-2*OP),0,1)*T()};
+ c.addEventListener("pointerdown",e=>{c.setPointerCapture(e.pointerId);const t=tAt(e),px=T()/(c.clientWidth-2*OP),[a,b]=dom();
+  if(view&&Math.abs(t-a)<10*px)m={k:"l"};else if(view&&Math.abs(t-b)<10*px)m={k:"r"};else if(view&&t>a&&t<b)m={k:"m",off:t-a,w:b-a};else m={k:"n",t0:t}});
+ c.addEventListener("pointermove",e=>{if(!m)return;const t=tAt(e),[a,b]=dom();
+  if(m.k==="l")setView(Math.min(t,b-1.5),b);else if(m.k==="r")setView(a,Math.max(t,a+1.5));else if(m.k==="m")setView(t-m.off,t-m.off+m.w);else if(Math.abs(t-m.t0)>T()*.01)setView(Math.min(t,m.t0),Math.max(t,m.t0))});
+ const up=()=>{m=null};c.addEventListener("pointerup",up);c.addEventListener("pointercancel",up);c.addEventListener("dblclick",()=>setView(0,T()))})();
+const zoomBy=f=>{const [a,b]=dom(),m=(a+b)/2,h=(b-a)/2*f;setView(m-h,m+h)};
+$("zi").onclick=()=>zoomBy(.5);$("zo").onclick=()=>zoomBy(2);
+$("pl").onclick=()=>{const [a,b]=dom();setView(a-(b-a)/4,b-(b-a)/4)};$("pr").onclick=()=>{const [a,b]=dom();setView(a+(b-a)/4,b+(b-a)/4)};
+$("reset").onclick=()=>setView(0,T());
+
+/* ---------- Karte ---------- */
+const MAPH=380,MP={z:12,lat:0,lng:0,layer:"street",by:"speed",idx:[],scr:[],err:0,ok:0,dirty:true,tiles:new Map(),oc:document.createElement("canvas")};
+const lng2x=(l,z)=>(l+180)/360*256*2**z, lat2y=(l,z)=>{const s=Math.sin(l*Math.PI/180);return(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256*2**z};
+const x2lng=(x,z)=>x/(256*2**z)*360-180, y2lat=(y,z)=>{const n=Math.PI-2*Math.PI*y/(256*2**z);return 180/Math.PI*Math.atan(Math.sinh(n))};
+const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+const LAYERS={street:{p:ESRI+"World_Street_Map/MapServer/tile/{z}/{y}/{x}",max:19,a:"Esri, HERE, Garmin, © OpenStreetMap-Mitwirkende"},
+ topo:{p:ESRI+"World_Topo_Map/MapServer/tile/{z}/{y}/{x}",max:19,a:"Esri, HERE, Garmin, © OpenStreetMap-Mitwirkende"},
+ sat:{p:ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",max:19,a:"Esri, Maxar, Earthstar Geographics"},
+ gray:{p:ESRI+"Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",max:16,a:"Esri, HERE, Garmin"},
+ dark:{p:ESRI+"Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",max:16,a:"Esri, HERE, Garmin"},
+ otm:{p:"https://a.tile.opentopomap.org/{z}/{x}/{y}.png",max:17,a:"© OpenStreetMap-Mitwirkende, SRTM | © OpenTopoMap (CC-BY-SA)"}};
+const tileUrl=(l,z,x,y)=>LAYERS[l].p.replace("{z}",z).replace("{x}",x).replace("{y}",y);
+function setMapNote(){const d=D();$("mnote").textContent=MP.noTrack?tx("Keine GPS-Strecke aufgezeichnet: {a} verschiedene Position(en) in {b} Messpunkten. Vermutlich hatte die App keinen laufenden Standortzugriff (Standortfreigabe prüfen).").replace("{a}",d.gpsPos||0).replace("{b}",d.n.toLocaleString(LOC())):""}
+function initMap(){
+ const d=D(),la=d.ch.gps_lat,lo=d.ch.gps_lng;MP.idx=[];
+ if(la&&lo)for(let i=0;i<d.n;i++)if(isFinite(la[i])&&isFinite(lo[i])&&(la[i]!==0||lo[i]!==0))MP.idx.push(i);
+
+ let nPos=0,ext=0;if(MP.idx.length>1){const u=new Set();let a=90,b=-90,c0=180,e0=-180;for(const i of MP.idx){u.add(la[i]+","+lo[i]);if(la[i]<a)a=la[i];if(la[i]>b)b=la[i];if(lo[i]<c0)c0=lo[i];if(lo[i]>e0)e0=lo[i]}
+  nPos=u.size;ext=Math.max((b-a)*111320,(e0-c0)*111320*Math.cos((a+b)/2*Math.PI/180))}
+ MP.noTrack=!d.gpsOK||ext<30;
+ $("mapPanel").style.display=(la||d.cst.gps_lat!==undefined)?"":"none";
+ ["map","mctl","mlegend"].forEach(id=>$(id).hidden=MP.noTrack);$("mnote").hidden=!MP.noTrack;
+ setMapNote();
+ const sb=$("mby");sb.innerHTML="";Object.keys(d.ch).filter(k=>!/^gps_l/.test(k)&&!/^cfg_/.test(k)&&!/_cell\d+$/.test(k)).sort((a,b)=>rank(a)-rank(b)).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=meta(k).label;sb.appendChild(o)});
+ MP.by=d.ch.speed?"speed":sb.value;sb.value=MP.by;fitMap(0,d.n-1)}
+function fitMap(a,b){
+ const d=D();let mnA=90,mxA=-90,mnO=180,mxO=-180,n=0;
+ for(const i of MP.idx){if(i<a||i>b)continue;const la=d.ch.gps_lat[i],lo=d.ch.gps_lng[i];n++;if(la<mnA)mnA=la;if(la>mxA)mxA=la;if(lo<mnO)mnO=lo;if(lo>mxO)mxO=lo}
+ if(!n)return;const w=$("map").clientWidth||600;
+ const sx=Math.max(lng2x(mxO,0)-lng2x(mnO,0),1e-7),sy=Math.max(lat2y(mnA,0)-lat2y(mxA,0),1e-7);
+ MP.z=clamp(Math.log2(Math.min((w-70)/sx,(MAPH-70)/sy)),1,18);
+ MP.lng=(mnO+mxO)/2;MP.lat=y2lat((lat2y(mnA,0)+lat2y(mxA,0))/2,0);MP.dirty=true}
+function getTile(l,z,x,y){const k=l+"/"+z+"/"+x+"/"+y;let e=MP.tiles.get(k);
+ if(!e){e={ok:false,img:new Image()};e.img.onload=()=>{e.ok=true;MP.ok++;MP.dirty=true;redraw()};e.img.onerror=()=>{e.bad=true;MP.err++;MP.dirty=true;redraw()};e.img.src=tileUrl(l,z,x,y);MP.tiles.set(k,e)}return e}
+function mapBase(){
+ const c=$("map"),d=D(),dpr=devicePixelRatio||1,w=c.clientWidth||600,h=MAPH,oc=MP.oc;
+ if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+ oc.width=c.width;oc.height=c.height;const g=oc.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+ g.fillStyle=css("--grid");g.fillRect(0,0,w,h);
+ const z=MP.z,wx=lng2x(MP.lng,z),wy=lat2y(MP.lat,z),ox=wx-w/2,oy=wy-h/2;
+ if(MP.layer!=="none"){const zi=clamp(Math.round(z),0,LAYERS[MP.layer].max),s=2**(z-zi),ts=256*s,n=2**zi;
+  for(let tx=Math.floor(ox/ts);tx<=Math.floor((ox+w)/ts);tx++)for(let ty=Math.floor(oy/ts);ty<=Math.floor((oy+h)/ts);ty++){
+   if(ty<0||ty>=n)continue;const e=getTile(MP.layer,zi,((tx%n)+n)%n,ty);if(e.ok)g.drawImage(e.img,Math.floor(tx*ts-ox),Math.floor(ty*ts-oy),Math.ceil(ts)+1,Math.ceil(ts)+1)}}
+ const a=d.ch[MP.by],idx=MP.idx,st=Math.max(1,Math.ceil(idx.length/4000));
+ let mn=Infinity,mx=-Infinity;for(const i of idx){const v=a[i];if(v<mn)mn=v;if(v>mx)mx=v}if(mx===mn)mx=mn+1;
+ MP.rng=[mn,mx];const pts=[];for(let q=0;q<idx.length;q+=st){const i=idx[q];pts.push({x:lng2x(d.ch.gps_lng[i],z)-ox,y:lat2y(d.ch.gps_lat[i],z)-oy,i})}
+ MP.scr=pts;const [v0,v1]=dom();
+ g.lineCap="round";g.lineJoin="round";g.strokeStyle=MP.layer==="sat"||MP.layer==="dark"?"rgba(0,0,0,.55)":"rgba(255,255,255,.9)";g.lineWidth=7;g.beginPath();pts.forEach((p,q)=>q?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();
+ for(let q=1;q<pts.length;q++){const p=pts[q],inw=d.t[p.i]>=v0&&d.t[p.i]<=v1,f=(a[p.i]-mn)/(mx-mn);
+  g.globalAlpha=view?(inw?1:.3):1;g.strokeStyle=`hsl(${215-f*190},80%,50%)`;g.lineWidth=inw||!view?4:3;g.beginPath();g.moveTo(pts[q-1].x,pts[q-1].y);g.lineTo(p.x,p.y);g.stroke()}
+ g.globalAlpha=1;
+ if(pts.length){const dot=(p,col)=>{g.fillStyle=col;g.strokeStyle="#fff";g.lineWidth=2.5;g.beginPath();g.arc(p.x,p.y,6,0,7);g.stroke();g.fill()};dot(pts[0],"#1baf7a");dot(pts[pts.length-1],"#d6322f")}
+ if(MP.layer!=="none"){g.font="10px system-ui";const t=LAYERS[MP.layer].a,tw=g.measureText(t).width+8;g.fillStyle="rgba(255,255,255,.8)";g.fillRect(w-tw,h-15,tw,15);g.fillStyle="#333";g.textAlign="right";g.fillText(t,w-4,h-4)}
+ if(MP.layer!=="none"&&MP.err>3&&!MP.ok){g.fillStyle="rgba(0,0,0,.65)";g.fillRect(8,8,300,24);g.fillStyle="#fff";g.textAlign="left";g.font="12px system-ui";g.fillText(tx("Kartenkacheln nicht ladbar – Internet nötig"),16,24)}
+ $("mlegend").innerHTML=`${tx("Färbung: ")}${meta(MP.by).label}  ${fmt(mn*meta(MP.by).sc)}<span class="grad"></span>${fmt(mx*meta(MP.by).sc)} ${meta(MP.by).unit}${tx(" · grün = Start, rot = Ende")}`+(view?tx(" · Bereich außerhalb der Auswahl ist abgedunkelt"):"");
+ MP.dirty=false}
+function drawMap(){
+ if($("mapPanel").style.display==="none"||MP.noTrack)return;
+ if(MP.dirty)mapBase();
+ const c=$("map"),g=c.getContext("2d"),dpr=devicePixelRatio||1;g.setTransform(1,0,0,1,0,0);g.drawImage(MP.oc,0,0);g.setTransform(dpr,0,0,dpr,0,0);
+ if(hoverT!==null){const d=D(),i=Math.min(d.n-1,lower(d.t,hoverT)),la=d.ch.gps_lat[i],lo=d.ch.gps_lng[i];
+  if(isFinite(la)&&isFinite(lo)&&(la||lo)){const z=MP.z,x=lng2x(lo,z)-(lng2x(MP.lng,z)-c.clientWidth/2),y=lat2y(la,z)-(lat2y(MP.lat,z)-MAPH/2);
+   g.fillStyle="#fff";g.beginPath();g.arc(x,y,9,0,7);g.fill();g.fillStyle="#0b0b0b";g.beginPath();g.arc(x,y,5.5,0,7);g.fill()}}}
+function zoomMap(f,cx,cy){const c=$("map"),w=c.clientWidth,z0=MP.z,z1=clamp(z0+f,1,19);if(z1===z0)return;
+ cx=cx??w/2;cy=cy??MAPH/2;const wx=lng2x(MP.lng,z0),wy=lat2y(MP.lat,z0),px=wx-w/2+cx,py=wy-MAPH/2+cy,k=2**(z1-z0);
+ const nx=px*k-cx+w/2,ny=py*k-cy+MAPH/2;MP.z=z1;MP.lng=x2lng(nx,z1);MP.lat=y2lat(ny,z1);MP.dirty=true;redraw()}
+(function(){const c=$("map"),ptrs=new Map();let st=null;
+ const pos=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+ const near=p=>{let b=null,bd=900;for(const q of MP.scr){const dd=(q.x-p.x)**2+(q.y-p.y)**2;if(dd<bd){bd=dd;b=q}}return b};
+ c.addEventListener("pointerdown",e=>{c.setPointerCapture(e.pointerId);const p=pos(e);ptrs.set(e.pointerId,p);c.style.cursor="grabbing";
+  st=ptrs.size===2?{mode:"pinch",d0:Math.hypot(...[...ptrs.values()].reduce((a,q,i)=>i?[a[0]-q.x,a[1]-q.y]:[q.x,q.y],[0,0])),z0:MP.z}:{mode:"pan",p0:p,lat:MP.lat,lng:MP.lng,moved:false}});
+ c.addEventListener("pointermove",e=>{const p=pos(e);
+  if(!ptrs.has(e.pointerId)){const q=near(p);hoverT=q?D().t[q.i]:null;redraw();return}
+  ptrs.set(e.pointerId,p);if(!st)return;
+  if(st.mode==="pan"&&ptrs.size===1){const z=MP.z,dx=p.x-st.p0.x,dy=p.y-st.p0.y;if(Math.abs(dx)+Math.abs(dy)>3)st.moved=true;
+   MP.lng=x2lng(lng2x(st.lng,z)-dx,z);MP.lat=y2lat(lat2y(st.lat,z)-dy,z);MP.dirty=true;redraw()}
+  else if(ptrs.size===2){const [a,b]=[...ptrs.values()],dd=Math.hypot(a.x-b.x,a.y-b.y);if(st.mode!=="pinch"||!st.d0)return;MP.z=clamp(st.z0+Math.log2(dd/st.d0),1,19);MP.dirty=true;redraw()}});
+ const up=e=>{const p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);c.style.cursor="grab";
+  if(st&&st.mode==="pan"&&!st.moved&&p){const q=near(p);if(q){hoverT=D().t[q.i];redraw()}}
+  if(!ptrs.size)st=null;else st=null};
+ c.addEventListener("pointerup",up);c.addEventListener("pointercancel",up);
+ c.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&!st){hoverT=null;redraw()}});
+ c.addEventListener("dblclick",e=>{const p=pos(e);zoomMap(1,p.x,p.y)});
+ c.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey||$("wz").checked))return;e.preventDefault();const p=pos(e);zoomMap(-e.deltaY*.0025,p.x,p.y)},{passive:false})})();
+$("mzi").onclick=()=>zoomMap(1);$("mzo").onclick=()=>zoomMap(-1);
+$("mfit").onclick=()=>{fitMap(0,D().n-1);redraw()};
+$("mwin").onclick=()=>{const d=D(),[a,b]=dom();fitMap(lower(d.t,a),lower(d.t,b));redraw()};
+$("mlay").onchange=e=>{MP.layer=e.target.value;MP.dirty=true;redraw()};
+$("mby").onchange=e=>{MP.by=e.target.value;MP.dirty=true;redraw()};
+
+/* ---------- Start ---------- */
+function i18nStatic(){
+ const skip="#tiles,#tilesH,#charts,#chips,#tabs,#cst,#mlegend,#mnote,#err,#rng,#langsw";
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode()){const n=w.currentNode,p=n.parentElement;if(!n.nodeValue.trim()||!p||p.closest("script,style")||p.closest(skip))continue;nodes.push(n)}
+ nodes.forEach(n=>{if(n.__de===undefined)n.__de=n.nodeValue;const o=n.__de,tr=o.trim();n.nodeValue=LANG==="en"&&EN[tr]!==undefined?o.replace(tr,EN[tr]):o});
+ document.querySelectorAll("[title]").forEach(e=>{if(e.__dt===undefined)e.__dt=e.getAttribute("title");e.setAttribute("title",LANG==="en"&&EN[e.__dt]!==undefined?EN[e.__dt]:e.__dt)});
+ document.documentElement.lang=LANG;
+ document.querySelectorAll("#langsw button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===LANG))}
+function setLang(l){LANG=l;try{localStorage.setItem("lang",l)}catch(e){}i18nStatic();if(DATA.length){tabs();buildChips();buildPanels();[...$("mby").options].forEach(o=>o.textContent=meta(o.value).label);setMapNote();onView();MP.dirty=true;redraw()}}
+document.querySelectorAll("#langsw button").forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+function fresh(){$("welcome").hidden=!!DATA.length;$("app").hidden=!DATA.length;if(!DATA.length)return;view=null;hoverT=null;MP.dirty=true;tabs();buildChips();buildPanels();initMap();onView();redraw()}
+addEventListener("resize",()=>{if(!DATA.length)return;ovKey=null;MP.dirty=true;redraw()});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>{if(!DATA.length)return;MP.dirty=true;buildChips();redraw()});
+i18nStatic();fresh();
+</script>
+<script>
+// Als installierte Web-App: geteilte Dateien (Teilen-Menü der Worthless-App) vom Service Worker übernehmen
+if("serviceWorker" in navigator){
+ try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+ if(location.search.indexOf("shared")>=0){(async()=>{try{
+  const c=await caches.open("shared-logs"),reqs=await c.keys(),files=[];
+  for(const r of reqs){const res=await c.match(r);files.push(new File([await res.blob()],decodeURIComponent(r.url.split("/").pop().replace(/^\d+-/,""))))}
+  for(const r of reqs)await c.delete(r);
+  history.replaceState(null,"",location.pathname);
+  if(files.length)addFiles(files)}catch(e){}})()}}
+</script>
+</body>
+</html>
