@@ -41,6 +41,10 @@ Android Studio → Projekt öffnen → Build → APK. Oder per GitHub Actions (s
 
 <img width="1080" height="2280" alt="Logs" src="https://github.com/user-attachments/assets/b8374346-0dd6-497c-b15a-1e98e698f9b3" />
 
-<img width="1080" height="2280" alt="Geräte" src="https://github.com/user-attachments/assets/141cf723-6805-499a-a19f-476e305a79cf" />
+<img width="1080" height="2280" alt="Geräte" src="https://github.com/user-attachments/assets/6019ad2e-f8ed-46af-a5a9-bff3bb85f43a" />
 
 <img width="1080" height="2280" alt="Einstellungen" src="https://github.com/user-attachments/assets/34c50524-4ae2-4aad-855d-258e7dcd9fe3" />
+
+<img width="1080" height="2280" alt="Log_Viewer" src="https://github.com/user-attachments/assets/0864330d-294f-4e17-a615-a1cc4942fd85" />
+
+<img width="1080" height="2280" alt="OSD_Overlay" src="https://github.com/user-attachments/assets/ba8e922b-2320-4b0e-8167-2b8b463c23ae" />
