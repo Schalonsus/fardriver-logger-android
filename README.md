@@ -2,11 +2,15 @@
 
 Android-App, die einen **Fardriver-Controller** und optional ein **JK-BMS** per Bluetooth mitloggt – ohne Worthless Controls. Die Logs sind im WLOG1-Format, also direkt kompatibel mit dem Log-Viewer und dem Video-Overlay-Editor, die beide in die App eingebaut sind.
 
+> **Inoffizielles Projekt.** Nicht verbunden mit Fardriver, JK BMS oder Worthless Controls. Die App liest nur mit, sie schreibt keine Einstellungen in Controller oder BMS. Nutzung auf eigene Gefahr, ohne Gewähr.
+
 ## Installation
 
 1. Unter **Releases** die neueste `FardriverLogger-*.apk` auf dem Handy herunterladen.
 2. Öffnen und installieren (beim ersten Mal „Installation aus unbekannten Quellen“ für den Browser erlauben).
 3. App öffnen → Rechte erlauben (Bluetooth, Standort, Benachrichtigungen).
+
+Updates: neue APK einfach drüberinstallieren, Logs bleiben erhalten. Automatisch geht das mit [Obtainium](https://github.com/ImranR98/Obtainium) – dort die Adresse dieses Repos eintragen.
 
 ## Benutzung
 
@@ -29,11 +33,21 @@ Gleiche Oberfläche wie am PC. Export läuft über den Hardware-Encoder des Hand
 | JK-BMS | Spannung, Strom, Leistung, SOC, Zellspannungen, min/max/Differenz, Temperaturen, MOSFET-Temp., Restkapazität, Zyklen, Balancing, Lade-/Entlade-FET |
 | Handy | GPS-Position, GPS-Tempo, Höhe, Genauigkeit |
 
-**Achtung:** Das Fardriver-Protokoll ist nicht offiziell dokumentiert (Grundlage: jackhumbert/fardriver-controllers und Community-Wissen). Werte nach der ersten Fahrt mit der Original-App vergleichen. Das JK-BMS-Protokoll folgt syssi/esphome-jk-bms (JK02, Firmware < 11 und ≥ 11 werden automatisch erkannt).
+Getestet mit einem Fardriver ND72680 und einem JK-BMS. Das Fardriver-Protokoll ist nicht offiziell dokumentiert (Grundlage: [jackhumbert/fardriver-controllers](https://github.com/jackhumbert/fardriver-controllers) und Community-Wissen), andere Controller oder Firmware-Stände können abweichen. Das JK-BMS-Protokoll folgt [syssi/esphome-jk-bms](https://github.com/syssi/esphome-jk-bms) (JK02, Firmware < 11 und ≥ 11 werden automatisch erkannt).
+
+## Fehler melden / mithelfen
+
+Stimmt ein Wert nicht oder findet die App dein Gerät nicht, bitte ein [Issue](../../issues) aufmachen mit: Controller-Modell, BMS-Modell und Firmware, Android-Version, kurzes Log (CSV) und ein Screenshot der Original-App zum Vergleich. Pull Requests sind willkommen.
 
 ## Selbst bauen
 
-Android Studio → Projekt öffnen → Build → APK. Oder per GitHub Actions (siehe `.github/workflows/build.yml`): Jeder Push auf `main` baut eine signierte APK und legt sie als Release ab. Für gleichbleibende Signatur (Updates ohne Neuinstallation) unter Settings → Secrets and variables → Actions die Secrets `KEYSTORE_B64` (Keystore als Base64) und `KEYSTORE_PASSWORD` anlegen (Alias `fardriver`, Schlüssel-Passwort = Keystore-Passwort).
+Android Studio → Projekt öffnen → Build → APK. Oder per GitHub Actions (siehe `.github/workflows/build.yml`): Jeder Push auf `main` baut eine signierte APK und legt sie als Release ab. Für gleichbleibende Signatur (Updates ohne Neuinstallation) unter Settings → Secrets and variables → Actions die Secrets `KEYSTORE_B64` (Keystore als Base64) und `KEYSTORE_PASSWORD` anlegen (Alias `fardriver`, Schlüssel-Passwort = Keystore-Passwort). In Forks ohne diese Secrets wird mit einem Debug-Schlüssel signiert.
+
+Tests der Dekoder laufen bei jedem Build mit (`gradle :app:testReleaseUnitTest`).
+
+## Lizenz
+
+[GNU General Public License v3.0](LICENSE). Du darfst die App nutzen, verändern und weitergeben – veränderte Versionen müssen ebenfalls als Quellcode unter der GPLv3 veröffentlicht werden. Verwendete Bibliotheken und Quellen: siehe [NOTICE.md](NOTICE.md).
 
 ## Bilder
 
