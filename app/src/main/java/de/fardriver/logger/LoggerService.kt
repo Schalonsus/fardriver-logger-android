@@ -170,15 +170,39 @@ class LoggerService : Service() {
             put("app", "FardriverLogger"); put("appVersion", BuildConfig.VERSION_NAME)
             put("sampleIntervalMs", 1000 / p.sampleHz)
         }.toString()
-        recorder = Recorder(logsDir(this), meta)
+        val r = Recorder(logsDir(this), meta)
+        recorder = r
+        if (p.rawLog) startRaw(File(logsDir(this), r.baseName + "_roh.fdraw"))
         goForeground("Aufnahme gestartet")
     }
 
     private fun stopRecording() {
         val r = recorder ?: return
         recorder = null
+        stopRaw()
         try { r.finish()?.let { lastSaved = it.name } } catch (e: Exception) { lastSaved = "Fehler: ${e.message}" }
         goForeground("Aufnahme beendet")
+    }
+
+    // ---- Diagnose: alle Controller-Pakete roh mitschreiben (Zeit ms, Adresse, 12 Bytes hex) ----
+    @Volatile private var rawW: java.io.BufferedWriter? = null
+    private var rawT0 = 0L
+    private fun startRaw(f: File) {
+        try {
+            val w = java.io.BufferedWriter(java.io.FileWriter(f), 1 shl 16)
+            w.write("#FDRAW1 ms,addr,b0..b11 (hex)\n"); rawT0 = System.currentTimeMillis(); rawW = w
+            fd.rawSink = { addr, b ->
+                val sb = StringBuilder(48)
+                sb.append(System.currentTimeMillis() - rawT0).append(',').append(String.format("%02X", addr)).append(',')
+                for (x in b) sb.append(String.format("%02X", x.toInt() and 0xFF))
+                sb.append('\n')
+                synchronized(this) { try { rawW?.write(sb.toString()) } catch (_: Exception) {} }
+            }
+        } catch (_: Exception) {}
+    }
+    private fun stopRaw() {
+        fd.rawSink = null
+        synchronized(this) { try { rawW?.close() } catch (_: Exception) {}; rawW = null }
     }
 
     private val values = LinkedHashMap<String, Double>()
@@ -206,6 +230,7 @@ class LoggerService : Service() {
             }
             val r = recorder
             if (r != null && (fdLive || bmsLive)) r.add(now, values)
+            if (rawW != null && now % 1000 < period) synchronized(this@LoggerService) { try { rawW?.flush() } catch (_: Exception) {} }
             buildState(now, fdLive, bmsLive)
             if (now - lastNotif > 5000) {
                 lastNotif = now
@@ -262,6 +287,7 @@ class LoggerService : Service() {
 
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
+        stopRaw()
         try { recorder?.finish()?.let { lastSaved = it.name } } catch (_: Exception) {}
         recorder = null
         fdLink?.stop(); bmsLink?.stop()

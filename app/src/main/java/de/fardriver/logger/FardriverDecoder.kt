@@ -58,6 +58,9 @@ class FardriverDecoder {
     /** Fallback-Radumfang (m) und Uebersetzung, falls der Controller keine Radparameter liefert. */
     @Volatile var fallbackCircumferenceM = 0.0
 
+    /** Diagnose: bekommt jedes gueltige Paket (Adresse + 12 Nutzbytes). */
+    @Volatile var rawSink: ((Int, ByteArray) -> Unit)? = null
+
     @Synchronized
     fun feed(data: ByteArray) {
         if (sn + data.size > stream.size) sn = 0
@@ -91,6 +94,7 @@ class FardriverDecoder {
         frames++
         lastFrameMs = System.currentTimeMillis()
         if (addr == 0xE8) hasLive = true
+        rawSink?.let { try { it(addr, blk.copyOf()) } catch (_: Exception) {} }
     }
 
     private fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xFF
@@ -139,14 +143,8 @@ class FardriverDecoder {
             out["voltage"] = v
             out["current"] = i
             out["power"] = v * i
-            val thrRaw = s16(e8, 2)
-            val thrV = thrRaw * 3.3 * 1.5 / 4096.0
-            out["throttleRaw"] = thrRaw.toDouble()
-            out["throttleV"] = thrV
-            if (a06 != null) {
-                val lo = u8(a06, 4) / 20.0; val hi = u8(a06, 5) / 20.0
-                if (hi - lo > 0.2) out["throttle"] = ((thrV - lo) / (hi - lo) * 100.0).coerceIn(0.0, 100.0)
-            }
+            // Gas: Position im Protokoll noch nicht bestaetigt (E8 Wort 1 ist es nicht).
+            // Wird erst wieder geloggt, wenn es per Rohdaten-Aufzeichnung gefunden ist.
         }
         if (ee != null) {
             out["phaseA"] = phase(ee, 4)

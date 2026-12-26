@@ -20,11 +20,12 @@ class Prefs(ctx: Context) {
     var sampleHz: Int get() = sp.getInt("sampleHz", 10); set(v) = sp.edit().putInt("sampleHz", v).apply()
     var wheelCircumference: Double get() = sp.getFloat("wheelCirc", 0f).toDouble(); set(v) = sp.edit().putFloat("wheelCirc", v.toFloat()).apply()
     var gps: Boolean get() = sp.getBoolean("gps", true); set(v) = sp.edit().putBoolean("gps", v).apply()
+    var rawLog: Boolean get() = sp.getBoolean("rawLog", false); set(v) = sp.edit().putBoolean("rawLog", v).apply()
     var keepScreen: Boolean get() = sp.getBoolean("keepScreen", false); set(v) = sp.edit().putBoolean("keepScreen", v).apply()
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("fdMac", fdMac); put("fdName", fdName); put("bmsMac", bmsMac); put("bmsName", bmsName)
-        put("sampleHz", sampleHz); put("wheelCirc", wheelCircumference); put("gps", gps); put("keepScreen", keepScreen)
+        put("sampleHz", sampleHz); put("wheelCirc", wheelCircumference); put("gps", gps); put("keepScreen", keepScreen); put("rawLog", rawLog)
     }
 }
 

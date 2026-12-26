@@ -260,6 +260,7 @@ class MainActivity : Activity() {
                 "sampleHz" -> p.sampleHz = value.toIntOrNull()?.coerceIn(1, 50) ?: 10
                 "wheelCirc" -> p.wheelCircumference = value.replace(',', '.').toDoubleOrNull() ?: 0.0
                 "gps" -> p.gps = value == "true"
+                "rawLog" -> p.rawLog = value == "true"
                 "keepScreen" -> { p.keepScreen = value == "true"; runOnUiThread {
                     if (p.keepScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } }
@@ -275,7 +276,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun listLogs(): String {
             val arr = JSONArray()
-            LoggerService.logsDir(this@MainActivity).listFiles()?.filter { it.isFile && (it.name.endsWith(".csv") || it.name.endsWith(".txt")) }
+            LoggerService.logsDir(this@MainActivity).listFiles()?.filter { it.isFile && (it.name.endsWith(".csv") || it.name.endsWith(".txt") || it.name.endsWith(".fdraw")) }
                 ?.sortedByDescending { it.lastModified() }?.forEach {
                     arr.put(JSONObject().apply { put("name", it.name); put("size", it.length()); put("mtime", it.lastModified()) })
                 }
@@ -291,7 +292,7 @@ class MainActivity : Activity() {
             val f = File(LoggerService.logsDir(this@MainActivity), File(name).name)
             if (!f.exists()) return@runOnUiThread
             val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
-            val i = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
+            val i = Intent(Intent.ACTION_SEND).setType(if (f.name.endsWith(".fdraw")) "text/plain" else "text/csv").putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(i, "Log teilen"))
         }
