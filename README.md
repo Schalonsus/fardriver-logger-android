@@ -23,7 +23,7 @@ Logs liegen in `Android/data/de.fardriver.logger/files/logs/`. Bricht die App ab
 
 ## Video-Overlay auf dem Handy
 
-Gleiche Oberfläche wie am PC. Export läuft über den Hardware-Encoder des Handys (WebCodecs). 1080p ist gut machbar, 4K dauert lange und das Handy wird warm. Die fertige MP4 landet in **Filme/Fardriver**.
+Gleiche Oberfläche wie am PC. Von der Kamera geteilte Aufnahmen (meist bei ca. 4 GB) einfach alle Teile gleichzeitig auswählen, sie werden wie ein Video behandelt. Export läuft über den Hardware-Encoder des Handys (WebCodecs). 1080p ist gut machbar, 4K dauert lange und das Handy wird warm. Die fertige MP4 landet in **Filme/Fardriver**.
 
 ## Was geloggt wird
 

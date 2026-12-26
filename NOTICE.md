@@ -9,7 +9,7 @@ Inoffizielles Projekt. Nicht verbunden mit Fardriver (Nanjing Fardriver Electron
 
 | Bibliothek | Version | Lizenz |
 |---|---|---|
-| [mp4box.js](https://github.com/gpac/mp4box.js) | 2.6.0 | BSD-3-Clause, Copyright (c) 2012 Telecom ParisTech/TSI/MM/GPAC Cyril Concolato |
+| [mp4box.js](https://github.com/gpac/mp4box.js) | 0.5.4 | BSD-3-Clause, Copyright (c) 2012 Telecom ParisTech/TSI/MM/GPAC Cyril Concolato |
 | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) | 5.2.2 | MIT, Copyright (c) 2023 Vanilagy |
 
 Android-Bibliotheken (über Gradle eingebunden, Apache License 2.0): AndroidX Core, AndroidX WebKit.

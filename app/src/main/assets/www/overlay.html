@@ -62,7 +62,7 @@ a{color:#7ab4ff}
 <body>
 <header>
  <h1 data-t>Fardriver Video-Overlay</h1>
- <label class="btn"><span data-t>Video öffnen…</span><input type="file" id="fVid" accept="video/*,.mp4,.mov"></label>
+ <label class="btn" data-tt="Mehrere Teile einer Aufnahme gleichzeitig auswählen"><span data-t>Video(s) öffnen…</span><input type="file" id="fVid" accept="video/*,.mp4,.mov" multiple></label>
  <label class="btn"><span data-t>Log öffnen…</span><input type="file" id="fLog" accept=".csv,.txt"></label>
  <span class="st" id="stVid"></span><span class="st" id="stLog"></span>
  <span class="sp"></span>
@@ -155,6 +155,7 @@ a{color:#7ab4ff}
  <h2 data-t>So funktioniert's</h2>
  <ol>
   <li data-t>Log (CSV aus Worthless Controls) und das Video von der Kamera öffnen.</li>
+  <li data-t>Bei geteilten Aufnahmen (die Kamera teilt meist bei etwa 4 GB) einfach alle Teile gleichzeitig auswählen oder hineinziehen. Sie werden nach Dateinamen sortiert und wie ein einziges Video behandelt.</li>
   <li data-t>Mit „Losfahren = jetzt“ Video und Log zeitlich synchronisieren (siehe Karte „Synchronisation“).</li>
   <li data-t>Anzeigen hinzufügen oder eine Vorlage laden, im Bild verschieben und skalieren, rechts die Eigenschaften einstellen.</li>
   <li data-t>Bereich wählen und „Video mit Overlay exportieren“. Das dauert je nach Rechner etwa so lange wie das Video selbst.</li>
@@ -2080,7 +2081,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const EN={
-"Fardriver Video-Overlay":"Fardriver video overlay","Video öffnen…":"Open video…","Log öffnen…":"Open log…","Hilfe":"Help",
+"Fardriver Video-Overlay":"Fardriver video overlay","Video(s) öffnen…":"Open video(s)…","Mehrere Teile einer Aufnahme gleichzeitig auswählen":"Select all parts of a recording at once","Die Videoteile haben unterschiedliche Auflösungen.":"The video parts have different resolutions.","Teile":"parts","Teil":"Part","Bei geteilten Aufnahmen (die Kamera teilt meist bei etwa 4 GB) einfach alle Teile gleichzeitig auswählen oder hineinziehen. Sie werden nach Dateinamen sortiert und wie ein einziges Video behandelt.":"For split recordings (cameras usually split at about 4 GB), simply select or drop all parts at once. They are sorted by file name and treated as one single video.","Log öffnen…":"Open log…","Hilfe":"Help",
 "Zuerst Log und Video öffnen – beides bleibt lokal auf deinem Gerät.":"Open a log and a video first – both stay local on your device.",
 "▶ Abspielen":"▶ Play","⏸ Pause":"⏸ Pause","Ton aus":"Mute","Synchronisation Video ↔ Log":"Synchronize video ↔ log","Versatz":"Offset",
 "Losfahren = jetzt":"Start moving = now","Schätzen aus Dateizeit":"Estimate from file time","Zurücksetzen":"Reset",
@@ -2178,9 +2179,18 @@ function meta(k){let m=META[k];if(m)return{label:tx(m[0]),unit:tx(m[1]),sc:m[2]|
  return{label:k,unit:"",sc:1,f:""}}
 
 /* ================= Zustand ================= */
-let LOG=null,VID={file:null,url:"",W:1920,H:1080,dur:0,fps:30,info:null,created:NaN,mod:NaN},OFF=0,WL=[],SEL=null,vt=0,TIN=0,TOUT=0,UID=1;
+let LOG=null,VID={file:null,url:"",W:1920,H:1080,dur:0,fps:30,info:null,created:NaN,mod:NaN,segs:[],si:-1},OFF=0,WL=[],SEL=null,vt=0,TIN=0,TOUT=0,UID=1;
 const vid=$("vid"),ov=$("ov"),stage=$("stage");
-const curT=()=>VID.url?vid.currentTime:vt;
+const curT=()=>VID.url?(VID.si>=0&&VID.segs[VID.si]?VID.segs[VID.si].start:0)+vid.currentTime:vt;
+/* mehrteilige Aufnahmen: Teil zu einer Gesamtzeit finden, Teil wechseln, springen */
+const segAt=t=>{const S=VID.segs;let i=0;while(i<S.length-1&&t>=S[i].start+S[i].dur)i++;return i};
+async function useSeg(i){if(i===VID.si)return;VID.si=i;const s=VID.segs[i];VID.url=s.url;vid.src=s.url;vid.muted=$("cMute").checked;
+ await new Promise(res=>{vid.onloadedmetadata=()=>res();vid.onerror=()=>res()})}
+let seekQ=null,seeking=false;
+async function seekTo(t){seekQ=t;if(seeking)return;seeking=true;
+ try{while(seekQ!==null){const tt=clamp(seekQ,0,VID.dur);seekQ=null;const play=!vid.paused&&!vid.ended,i=segAt(tt);if(i!==VID.si)await useSeg(i);
+  const s=VID.segs[i];vid.currentTime=clamp(tt-s.start,0,Math.max(0,s.dur-.001));if(play)vid.play().catch(()=>{})}}
+ finally{seeking=false}draw()}
 const logT=()=>curT()+OFF;
 const lowerIdx=(a,t)=>{let lo=0,hi=a.length-1;while(lo<hi){const m=(lo+hi)>>1;a[m]<t?lo=m+1:hi=m}return lo};
 function valAt(k,lt){const d=LOG;if(!d)return NaN;const a=d.ch[k];if(!a)return NaN;const T=d.t,n=d.n;if(!(lt>=T[0]-.3&&lt<=T[n-1]+.3))return NaN;
@@ -2392,9 +2402,10 @@ function readout(){const lt=logT(),inl=LOG&&lt>=LOG.t[0]&&lt<=LOG.t[LOG.n-1];
 function loop(){draw();raf=(!vid.paused&&!vid.ended)?requestAnimationFrame(loop):0}
 vid.addEventListener("play",()=>{$("bPlay").textContent=tx("⏸ Pause");$("bPlay").dataset.de="⏸ Pause";if(!raf)raf=requestAnimationFrame(loop)});
 vid.addEventListener("pause",()=>{$("bPlay").textContent=tx("▶ Abspielen");$("bPlay").dataset.de="▶ Abspielen";draw()});
-vid.addEventListener("seeked",draw);vid.addEventListener("timeupdate",()=>{if(vid.paused)draw()});
+vid.addEventListener("seeked",draw);
+vid.addEventListener("ended",()=>{if(VID.si>=0&&VID.si<VID.segs.length-1)useSeg(VID.si+1).then(()=>{vid.currentTime=0;vid.play().catch(()=>{})})});vid.addEventListener("timeupdate",()=>{if(vid.paused)draw()});
 $("bPlay").onclick=()=>{if(!VID.url)return;vid.paused?vid.play():vid.pause()};
-const step=d=>{if(VID.url){vid.pause();vid.currentTime=clamp(vid.currentTime+d,0,VID.dur)}else{vt=clamp(vt+d,0,VID.dur);draw()}};
+const step=d=>{if(VID.url){vid.pause();seekTo(clamp(curT()+d,0,VID.dur))}else{vt=clamp(vt+d,0,VID.dur);draw()}};
 $("bBack").onclick=()=>step(-1/VID.fps);$("bFwd").onclick=()=>step(1/VID.fps);
 $("cMute").onchange=e=>vid.muted=e.target.checked;
 function refresh(){buildList();buildInsp();draw()}
@@ -2408,9 +2419,10 @@ function drawTL(){const dpr=Math.min(devicePixelRatio||1,2),w=tl.clientWidth,h=t
   if(lk){const a=LOG.ch[lk],T=LOG.t;let mx=1;const r=rng(lk);mx=Math.max(Math.abs(r.max/meta(lk).sc),1e-6);g.fillStyle="rgba(150,165,185,.55)";g.beginPath();g.moveTo(xa,h-3);
    for(let px=Math.floor(xa);px<=Math.ceil(xb);px++){const tt=(px/w)*D+OFF,i0=lowerIdx(T,tt),i1=Math.min(LOG.n-1,lowerIdx(T,tt+D/w+OFF*0));let m=0;for(let i=i0;i<=Math.max(i0,i1);i++){const q=a[i];if(q>m)m=q}g.lineTo(px,h-3-(h-8)*clamp(m/mx,0,1))}
    g.lineTo(xb,h-3);g.closePath();g.fill()}}
+ if(VID.segs.length>1){g.fillStyle="rgba(255,190,70,.85)";VID.segs.slice(1).forEach(s=>{const x=Math.round(s.start/D*w);g.fillRect(x,0,1,h)})}
  g.fillStyle="rgba(59,140,240,.22)";const xi=TIN/D*w,xo=(TOUT||D)/D*w;g.fillRect(xi,0,Math.max(1,xo-xi),h);g.fillStyle="#3b8cf0";g.fillRect(xi,0,2,h);g.fillRect(xo-2,0,2,h);
  const xp=curT()/D*w;g.fillStyle="#fff";g.fillRect(xp-1,0,2,h);g.beginPath();g.moveTo(xp-5,0);g.lineTo(xp+5,0);g.lineTo(xp,6);g.fill()}
-function tlSeek(e){const r=tl.getBoundingClientRect(),D=VID.dur||(LOG?LOG.t[LOG.n-1]:1),t=clamp((e.clientX-r.left)/r.width,0,1)*D;if(VID.url)vid.currentTime=t;else{vt=t;draw()}}
+function tlSeek(e){const r=tl.getBoundingClientRect(),D=VID.dur||(LOG?LOG.t[LOG.n-1]:1),t=clamp((e.clientX-r.left)/r.width,0,1)*D;if(VID.url)seekTo(t);else{vt=t;draw()}}
 let tlDrag=false;tl.addEventListener("pointerdown",e=>{tlDrag=true;tl.setPointerCapture(e.pointerId);tlSeek(e)});tl.addEventListener("pointermove",e=>{if(tlDrag)tlSeek(e)});tl.addEventListener("pointerup",()=>tlDrag=false);
 
 /* Bearbeiten per Maus */
@@ -2453,14 +2465,26 @@ async function loadLog(f){try{const r=parseWlog(await f.text());if(!r.n)throw 0;
   if(!VID.url)VID.dur=r.t[r.n-1];
   onLoaded();if(!WL.length)preset("full");else refresh();setSt("xErr","")}
  catch(x){console.error(x);setSt("xErr",tx("Datei konnte nicht gelesen werden (erwartet: WLOG1-CSV)."))}}
-$("fVid").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)await loadVideo(f)};
-async function loadVideo(f){if(VID.url)URL.revokeObjectURL(VID.url);VID={...VID,file:f,url:URL.createObjectURL(f),mod:f.lastModified,info:null,created:NaN};vid.src=VID.url;vid.muted=$("cMute").checked;
- await new Promise(res=>{vid.onloadedmetadata=()=>res(true);vid.onerror=()=>res(false)});
- if(!vid.videoWidth){setSt("xErr",tx("Das Video lässt sich in diesem Browser nicht abspielen (Codec?)."));VID.url="";return}
- VID.W=vid.videoWidth;VID.H=vid.videoHeight;VID.dur=vid.duration;TIN=0;TOUT=VID.dur;
- $("stVid").innerHTML=`${tx("Video: ")}<b>${f.name}</b> · ${VID.W}×${VID.H} · ${fmtT(VID.dur)} min`;
+$("fVid").onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(fs.length)await loadVideos(fs)};
+const natCmp=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"});
+async function loadVideos(list){const files=[...list].sort(natCmp);if(!files.length)return;setSt("xErr","");
+ const pe=document.createElement("video");pe.preload="metadata";pe.muted=true;const segs=[];let start=0,W=0,H=0;
+ const drop=()=>{segs.forEach(s=>URL.revokeObjectURL(s.url));pe.removeAttribute("src");pe.load()};
+ for(const f of files){const url=URL.createObjectURL(f);pe.src=url;
+  const ok=await new Promise(res=>{pe.onloadedmetadata=()=>res(true);pe.onerror=()=>res(false)});
+  if(!ok||!pe.videoWidth||!isFinite(pe.duration)){URL.revokeObjectURL(url);drop();setSt("xErr",tx("Das Video lässt sich in diesem Browser nicht abspielen (Codec?).")+" ("+f.name+")");return}
+  if(segs.length&&(pe.videoWidth!==W||pe.videoHeight!==H)){URL.revokeObjectURL(url);drop();setSt("xErr",tx("Die Videoteile haben unterschiedliche Auflösungen.")+" ("+f.name+")");return}
+  W=pe.videoWidth;H=pe.videoHeight;segs.push({file:f,url,dur:pe.duration,start});start+=pe.duration}
+ pe.removeAttribute("src");pe.load();
+ VID.segs.forEach(s=>URL.revokeObjectURL(s.url));
+ VID={...VID,segs,si:-1,file:files[0],url:segs[0].url,mod:files[0].lastModified,info:null,created:NaN,W,H,dur:start};
+ await useSeg(0);TIN=0;TOUT=VID.dur;
+ const nm=segs.length>1?`${files[0].name} … ${files[files.length-1].name} (${segs.length} ${tx("Teile")})`:files[0].name;
+ $("stVid").innerHTML=`${tx("Video: ")}<b>${nm}</b> · ${VID.W}×${VID.H} · ${fmtT(VID.dur)} min`;
+ $("stVid").title=segs.map((s,i)=>`${tx("Teil")} ${i+1}: ${s.file.name} · ${fmtT(s.start)} – ${fmtT(s.start+s.dur)}`).join("\n");
  $("ph").style.display="none";buildRes();onLoaded();
- probe(f).then(i=>{if(i){VID.info=i;if(i.fps)VID.fps=i.fps;VID.created=i.created;const v=i.v;if(v&&v.bitrate)$("xBr").value=Math.round(Math.min(v.bitrate/1e6,defBr()));$("stVid").innerHTML+=` · ${v?v.codec.split(".")[0]:""}${i.fps?" · "+i.fps.toFixed(i.fps%1?2:0)+" fps":""}`}}).catch(()=>{})}
+ probe(files[0]).then(i=>{if(i){VID.info=i;if(i.fps)VID.fps=i.fps;VID.created=i.created;const v=i.v;if(v&&v.bitrate)$("xBr").value=Math.round(Math.min(v.bitrate/1e6,defBr()));$("stVid").innerHTML+=` · ${v?v.codec.split(".")[0]:""}${i.fps?" · "+i.fps.toFixed(i.fps%1?2:0)+" fps":""}`}}).catch(()=>{})}
+const loadVideo=f=>loadVideos([f]);
 function onLoaded(){sizeStage();if(LOG||VID.url)$("ph").style.display="none";else $("ph").style.display="";
  const ty=$("addType");if(!ty.options.length)ty.innerHTML=TYPES.map(t=>`<option value="${t[0]}">${tx(t[1])}</option>`).join("");
  tlDirty=true;draw();if(TOUT===0||!isFinite(TOUT))TOUT=VID.dur;xr()}
@@ -2476,7 +2500,7 @@ function movingStart(){const c=LOG.ch,a=c.rpm||c.speed||c.gps_speed;if(!a)return
 $("bStart").onclick=()=>{if(!LOG){setSt("xErr",tx("Bitte zuerst ein Log öffnen."));return}const m=movingStart();if(!isFinite(m)){setSt("xErr",tx("Im Log wurde kein Losfahren gefunden."));return}
  OFF=Math.round((m-curT())*100)/100;$("off").value=OFF;setSt("xErr","");$("xSt").textContent=tx("Versatz gesetzt: Log-Zeit beim Losfahren = ")+fmtT(m,true);draw()};
 $("bEst").onclick=()=>{if(!LOG||!isFinite(LOG.t0ms)||!isFinite(VID.mod)||!VID.url){setSt("xErr",tx("Schätzung aus Dateizeit nicht möglich (Video- oder Logzeit fehlt). Bitte „Losfahren = jetzt“ benutzen."));return}
- const vstart=VID.mod-VID.dur*1000;OFF=Math.round((vstart-LOG.t0ms)/10)/100;$("off").value=OFF;setSt("xErr","");$("xSt").textContent=tx("Geschätzt aus Dateizeiten (Kamera- und Handyuhr können abweichen) – bitte mit „Losfahren = jetzt“ prüfen.");draw()};
+ const vstart=VID.mod-(VID.segs.length?VID.segs[0].dur:VID.dur)*1000;OFF=Math.round((vstart-LOG.t0ms)/10)/100;$("off").value=OFF;setSt("xErr","");$("xSt").textContent=tx("Geschätzt aus Dateizeiten (Kamera- und Handyuhr können abweichen) – bitte mit „Losfahren = jetzt“ prüfen.");draw()};
 
 /* Export-Bereich */
 const pt=s=>{s=String(s).trim().replace(",",".");const m=s.match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);return m?(m[1]?+m[1]*60:0)+parseFloat(m[2]):NaN};
@@ -2524,7 +2548,6 @@ async function doExport(){
  if(useFS){try{const fh=await showSaveFilePicker({suggestedName:name,types:[{description:"MP4",accept:{"video/mp4":[".mp4"]}}]});ws=await fh.createWritable();target=new Mp4Muxer.FileSystemWritableFileStreamTarget(ws)}catch(e){if(e&&e.name==="AbortError"){setSt("xErr",tx("Speichern wurde abgebrochen."));return}useFS=false}}
  if(!useFS){const est=(br+192e3)*(tOut-tIn)/8;if(est>1.6e9){setSt("xErr",tx("Der Ausgabe-Speicher reicht für diese Dauer/Bitrate nicht (kein direktes Speichern verfügbar). Bitte Bereich kürzen oder Bitrate senken."));return}target=new Mp4Muxer.ArrayBufferTarget()}
  XBUSY=true;XABORT=false;$("bExp").disabled=true;$("bCancel").style.display="";$("prog").style.display="";$("prog").value=0;setSt("xSt",tx("Export läuft …"));vid.pause();
- const{mp4,info}=await openMp4(VID.file);const vt_=info.videoTracks[0],at_=info.audioTracks[0];if(!vt_)throw new Error(tx("Keine Videospur gefunden."));
 
  if(KEYM){const fps=VID.fps||30,ecfg=await pickEnc(W,H,fps,br),encInfo=(ecfg.hardwareAcceleration==="prefer-hardware"?"GPU":"CPU")+" "+ecfg.codec;
   const muxer=new Mp4Muxer.Muxer({target,video:{codec:"avc",width:W,height:H},fastStart:useFS?false:"in-memory",firstTimestampBehavior:"offset"});
@@ -2540,54 +2563,70 @@ async function doExport(){
   await enc.flush();if(encErr)throw encErr;muxer.finalize();
   if(ws)await ws.close();else dl(new Blob([target.buffer],{type:"video/mp4"}),name);
   XBUSY=false;$("bExp").disabled=false;$("bCancel").style.display="none";$("prog").value=1;setSt("xSt",tx("Fertig! ")+`${N} ${tx("Bild ").trim().toLowerCase()} · ${fmtMS((performance.now()-t0)/1000)} min`);return}
+ /* Teile der Aufnahme, die im Exportbereich liegen (bei geteilten Kameradateien mehrere) */
+ const parts=(VID.segs.length?VID.segs:[{file:VID.file,start:0,dur:VID.dur}]).filter(q=>q.start<tOut&&q.start+q.dur>tIn);
+ if(!parts.length)throw new Error(tx("Ungültiger Bereich."));
+ const first=await openMp4(parts[0].file);const vt_=first.info.videoTracks[0],at_=first.info.audioTracks[0];if(!vt_)throw new Error(tx("Keine Videospur gefunden."));
  /* Decoder prüfen */
- const dcfg={codec:vt_.codec,codedWidth:vt_.video.width,codedHeight:vt_.video.height,description:descOf(mp4,vt_.id)||undefined};
+ const dcfg={codec:vt_.codec,codedWidth:vt_.video.width,codedHeight:vt_.video.height,description:descOf(first.mp4,vt_.id)||undefined};
  let ok=false;try{const c2={...dcfg,hardwareAcceleration:"prefer-hardware"};if((await VideoDecoder.isConfigSupported(c2)).supported){Object.assign(dcfg,c2);ok=true}}catch(e){}
  if(!ok)try{ok=(await VideoDecoder.isConfigSupported(dcfg)).supported}catch(e){}
  if(!ok)throw new Error(tx("Das Videoformat ({c}) kann dieser Browser nicht dekodieren. Bei der Osmo Action 3: Einstellungen → Videoformat H.264.").replace("{c}",vt_.codec));
  /* Encoder wählen */
  const fps=VID.fps||30;const ecfg=await pickEnc(W,H,fps,br);
  /* Audio */
- let audio=false,asc=null;if(wantAudio&&at_){asc=ascOf(mp4,at_.id);if(/^mp4a\.40/.test(at_.codec)&&asc)audio=true;else setSt("xSt",tx("Hinweis: Ton ({c}) wird nicht unterstützt und weggelassen.").replace("{c}",at_.codec))}
+ let audio=false,asc=null;if(wantAudio&&at_){asc=ascOf(first.mp4,at_.id);if(/^mp4a\.40/.test(at_.codec)&&asc)audio=true;else setSt("xSt",tx("Hinweis: Ton ({c}) wird nicht unterstützt und weggelassen.").replace("{c}",at_.codec))}
  const muxer=new Mp4Muxer.Muxer({target,video:{codec:"avc",width:W,height:H},audio:audio?{codec:"aac",numberOfChannels:at_.audio.channel_count,sampleRate:at_.audio.sample_rate}:undefined,fastStart:useFS?false:"in-memory",firstTimestampBehavior:"cross-track-offset"});
  const cv=new OffscreenCanvas(W,H),g=cv.getContext("2d",{alpha:false});
- const encInfo=(ecfg.hardwareAcceleration==="prefer-hardware"?"GPU":"CPU")+" "+ecfg.codec;let tRend=0,nOut=0,lastTs=0,encErr=null,decErr=null;const t0=performance.now(),gop=Math.round(fps*2),tinUs=tIn*1e6,toutUs=tOut*1e6;
+ const encInfo=(ecfg.hardwareAcceleration==="prefer-hardware"?"GPU":"CPU")+" "+ecfg.codec+(parts.length>1?" · "+parts.length+" "+tx("Teile"):"");let tRend=0,nOut=0,lastTs=-Infinity,lastAud=-Infinity,encErr=null,decErr=null;const t0=performance.now(),gop=Math.round(fps*2),tinUs=tIn*1e6,toutUs=tOut*1e6;
  const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>encErr=e});enc.configure(ecfg);
- const dec=new VideoDecoder({output:fr=>{try{const ts=fr.timestamp;if(ts>=tinUs-1&&ts<=toutUs){const r0=performance.now();g.drawImage(fr,0,0,W,H);if(LOG)renderOverlay(g,W,H,ts/1e6+OFF,false);tRend+=performance.now()-r0;
-   const vf=new VideoFrame(cv,{timestamp:Math.max(0,Math.round(ts-tinUs)),duration:fr.duration||Math.round(1e6/fps)});enc.encode(vf,{keyFrame:nOut%gop===0});vf.close();nOut++;lastTs=ts}}finally{fr.close()}},error:e=>decErr=e});
- dec.configure(dcfg);
- /* Samples lesen */
- const vq=[],aq=[];let readDone=false,stopRead=false;
- mp4.onSamples=(id,u,ss)=>{(id===vt_.id?vq:aq).push(...ss)};
- mp4.setExtractionOptions(vt_.id,null,{nbSamples:40});if(audio)mp4.setExtractionOptions(at_.id,null,{nbSamples:80});
- const sk=mp4.seek(tIn,true);mp4.start();let pos=sk.offset||0;
- const reader=(async()=>{const CH=8<<20,size=VID.file.size;while(pos<size&&!XABORT&&!stopRead){if(vq.length>240||aq.length>600){await sleep(8);continue}
-   const ab=await VID.file.slice(pos,Math.min(size,pos+CH)).arrayBuffer();ab.fileStart=pos;mp4.appendBuffer(ab);pos+=ab.byteLength}
-  if(!XABORT)mp4.flush();readDone=true})();
- let metaA=true,vdone=false,adone=!audio;
- while(!XABORT&&!(vdone&&adone)){
-  if(encErr||decErr)throw encErr||decErr;
-  let worked=false;
-  if(!vdone&&vq.length&&dec.decodeQueueSize<24&&enc.encodeQueueSize<12){const s=vq.shift();worked=true;
-   if(s.dts/s.timescale>tOut){vdone=true}
-   else{dec.decode(new EncodedVideoChunk({type:s.is_sync?"key":"delta",timestamp:Math.round(s.cts*1e6/s.timescale),duration:Math.round(s.duration*1e6/s.timescale),data:s.data}));}
-   mp4.releaseUsedSamples(vt_.id,s.number+1)}
-  if(!adone&&aq.length){const s=aq.shift();worked=true;const ts=s.cts/s.timescale;
-   if(ts>tOut)adone=true;else if(ts>=tIn){const m=metaA?{decoderConfig:{codec:"mp4a.40.2",numberOfChannels:at_.audio.channel_count,sampleRate:at_.audio.sample_rate,description:asc}}:undefined;metaA=false;
-    muxer.addAudioChunkRaw(new Uint8Array(s.data),"key",Math.round((ts-tIn)*1e6),Math.round(s.duration*1e6/s.timescale),m)}
-   mp4.releaseUsedSamples(at_.id,s.number+1)}
-  if(vdone&&vq.length){vq.length=0}
-  if(readDone&&!vq.length&&!aq.length){vdone=true;adone=true}
-  if(!worked)await sleep(3);
-  const now=performance.now();if(now-(doExport.lp||0)>200){doExport.lp=now;const f=clamp((lastTs-tinUs)/(toutUs-tinUs),0,1);$("prog").value=f;const el=(now-t0)/1000;
-   setSt("xSt",`${tx("Bild ")}${nOut} · ${Math.round(f*100)} % · ${(nOut/Math.max(el,.01)).toFixed(1)} fps · ${encInfo} · ${tx("Overlay")} ${(tRend/Math.max(nOut,1)).toFixed(1)} ms${f>.02?" · "+tx("Verbleibend ca. ")+fmtMS(el/f-el):""}`);await sleep(0)}}
- stopRead=true;await reader.catch(()=>{});
- if(XABORT){try{dec.close();enc.close()}catch(e){}if(ws)try{await ws.abort()}catch(e){}throw new Error("abort")}
- await dec.flush();if(decErr)throw decErr;await enc.flush();if(encErr)throw encErr;muxer.finalize();
+ let metaA=true;
+ const progress=async()=>{const now=performance.now();if(now-(doExport.lp||0)>200){doExport.lp=now;const f=clamp((lastTs-tinUs)/(toutUs-tinUs),0,1);$("prog").value=f;const el=(now-t0)/1000;
+   setSt("xSt",`${tx("Bild ")}${nOut} · ${Math.round(f*100)} % · ${(nOut/Math.max(el,.01)).toFixed(1)} fps · ${encInfo} · ${tx("Overlay")} ${(tRend/Math.max(nOut,1)).toFixed(1)} ms${f>.02?" · "+tx("Verbleibend ca. ")+fmtMS(el/f-el):""}`);await sleep(0)}};
+ /* einen Teil lesen, dekodieren, mit Overlay neu kodieren; Zeitstempel = Startzeit des Teils + Zeit im Teil */
+ async function runPart(seg,pi){
+  const{mp4,info}=pi===0?first:await openMp4(seg.file);
+  const v=info.videoTracks[0],a=info.audioTracks[0];if(!v)throw new Error(tx("Keine Videospur gefunden.")+" ("+seg.file.name+")");
+  if(v.video.width!==vt_.video.width||v.video.height!==vt_.video.height)throw new Error(tx("Die Videoteile haben unterschiedliche Auflösungen.")+" ("+seg.file.name+")");
+  const segUs=seg.start*1e6,lIn=Math.max(0,tIn-seg.start),lOut=Math.min(seg.dur+1,tOut-seg.start),useA=audio&&a&&/^mp4a\.40/.test(a.codec);
+  const dc={codec:v.codec,codedWidth:v.video.width,codedHeight:v.video.height,description:descOf(mp4,v.id)||undefined};if(dcfg.hardwareAcceleration)dc.hardwareAcceleration=dcfg.hardwareAcceleration;
+  const dec=new VideoDecoder({output:fr=>{try{const ts=fr.timestamp+segUs;if(ts>=tinUs-1&&ts<=toutUs&&ts>lastTs){const r0=performance.now();g.drawImage(fr,0,0,W,H);if(LOG)renderOverlay(g,W,H,ts/1e6+OFF,false);tRend+=performance.now()-r0;
+    const vf=new VideoFrame(cv,{timestamp:Math.max(0,Math.round(ts-tinUs)),duration:fr.duration||Math.round(1e6/fps)});enc.encode(vf,{keyFrame:nOut%gop===0});vf.close();nOut++;lastTs=ts}}finally{fr.close()}},error:e=>decErr=e});
+  dec.configure(dc);
+  const vq=[],aq=[];let readDone=false,stopRead=false;
+  mp4.onSamples=(id,u,ss)=>{(id===v.id?vq:aq).push(...ss)};
+  mp4.setExtractionOptions(v.id,null,{nbSamples:40});if(useA)mp4.setExtractionOptions(a.id,null,{nbSamples:80});
+  const sk=mp4.seek(lIn,true);mp4.start();let pos=sk.offset||0;
+  const reader=(async()=>{const CH=8<<20,size=seg.file.size;while(pos<size&&!XABORT&&!stopRead){if(vq.length>240||aq.length>600){await sleep(8);continue}
+    const ab=await seg.file.slice(pos,Math.min(size,pos+CH)).arrayBuffer();ab.fileStart=pos;mp4.appendBuffer(ab);pos+=ab.byteLength}
+   if(!XABORT)mp4.flush();readDone=true})();
+  let vdone=false,adone=!useA;
+  try{while(!XABORT&&!(vdone&&adone)){
+   if(encErr||decErr)throw encErr||decErr;
+   let worked=false;
+   if(!vdone&&vq.length&&dec.decodeQueueSize<24&&enc.encodeQueueSize<12){const q=vq.shift();worked=true;
+    if(q.dts/q.timescale>lOut){vdone=true}
+    else{dec.decode(new EncodedVideoChunk({type:q.is_sync?"key":"delta",timestamp:Math.round(q.cts*1e6/q.timescale),duration:Math.round(q.duration*1e6/q.timescale),data:q.data}));}
+    mp4.releaseUsedSamples(v.id,q.number+1)}
+   if(!adone&&aq.length){const q=aq.shift();worked=true;const ts=q.cts/q.timescale,gUs=Math.round((seg.start+ts-tIn)*1e6);
+    if(ts>lOut)adone=true;else if(ts>=lIn&&gUs>lastAud){const m=metaA?{decoderConfig:{codec:"mp4a.40.2",numberOfChannels:at_.audio.channel_count,sampleRate:at_.audio.sample_rate,description:asc}}:undefined;metaA=false;
+     muxer.addAudioChunkRaw(new Uint8Array(q.data),"key",gUs,Math.round(q.duration*1e6/q.timescale),m);lastAud=gUs}
+    mp4.releaseUsedSamples(a.id,q.number+1)}
+   if(vdone&&vq.length){vq.length=0}
+   if(readDone&&!vq.length&&!aq.length){vdone=true;adone=true}
+   if(!worked)await sleep(3);
+   await progress()}}
+  finally{stopRead=true;await reader.catch(()=>{})}
+  if(XABORT){try{dec.close()}catch(e){}return}
+  await dec.flush();if(decErr)throw decErr;try{dec.close()}catch(e){}
+  try{mp4.stop();mp4.flush()}catch(e){}}
+ for(let pi=0;pi<parts.length&&!XABORT;pi++)await runPart(parts[pi],pi);
+ if(XABORT){try{enc.close()}catch(e){}if(ws)try{await ws.abort()}catch(e){}throw new Error("abort")}
+ await enc.flush();if(encErr)throw encErr;muxer.finalize();
  if(ws)await ws.close();else dl(new Blob([target.buffer],{type:"video/mp4"}),name);
  XBUSY=false;$("bExp").disabled=false;$("bCancel").style.display="none";$("prog").value=1;
  setSt("xSt",tx("Fertig! ")+`${nOut} ${tx("Bild ").trim().toLowerCase()} · ${fmtMS((performance.now()-t0)/1000)} min`);
- doExport.result={frames:nOut,bytes:ws?null:target.buffer.byteLength}}
+ doExport.result={frames:nOut,bytes:ws?null:target.buffer.byteLength,parts:parts.length}}
 
 $("bEnc").onclick=async()=>{const o=$("encOut");if(!window.VideoEncoder){o.textContent=tx("Dein Browser kann das nicht: Der Export braucht WebCodecs (Chrome oder Edge am Computer).");return}
  o.textContent="…";const sizes=[[VID.W,VID.H],[2560,1440],[1920,1080]].filter((z,i,a)=>i===0||z[0]<a[0][0]),L=[];
@@ -2604,7 +2643,9 @@ async function initNative(){if(!NATIVE)return;$("encRow").style.display="";$("xE
  if(!def)$("xEnc").value="webcodecs";
  if(r.error)setSt("xErr",tx("ffmpeg wurde nicht gefunden. Bitte Start.bat erneut ausführen."))}
 async function nativeExport(enc,tIn,tOut,W,H,br,wantAudio){
- const file=NATIVE.pathFor(VID.file);if(!file)throw new Error("Dateipfad unbekannt");
+ const segs=(VID.segs.length?VID.segs:[{file:VID.file,start:0,dur:VID.dur}]).filter(q=>q.start<tOut&&q.start+q.dur>tIn);
+ const parts=segs.map(q=>{const ss=Math.max(0,tIn-q.start);return{path:NATIVE.pathFor(q.file),ss,t:Math.min(q.dur,tOut-q.start)-ss}}),file=parts.length?parts[0].path:null;
+ if(!parts.length||parts.some(x=>!x.path))throw new Error("Dateipfad unbekannt");if(VID.info&&!VID.info.a)wantAudio=false;
  const out=await NATIVE.saveDialog(VID.file.name.replace(/\.\w+$/,"")+"_overlay.mp4");if(!out){setSt("xErr",tx("Speichern wurde abgebrochen."));return}
  XBUSY=true;XABORT=false;$("bExp").disabled=true;$("bCancel").style.display="";$("prog").style.display="";$("prog").value=0;setSt("xSt",tx("Export läuft …"));vid.pause();
  const fps=VID.fps||30,ovFps=($("xOvr").value==="30"&&fps>31)?fps/2:fps,dur=tOut-tIn,N=Math.ceil(dur*ovFps)+1,ev=v=>v&~1;
@@ -2619,7 +2660,7 @@ async function nativeExport(enc,tIn,tOut,W,H,br,wantAudio){
   if(!forced&&bc>.12)break;if(bi<0)break;const m=un(cl[bi],cl[bj]);cl=cl.filter((_,k)=>k!==bi&&k!==bj);cl.push(m)}
  items.length=0;cl.forEach(c=>{c.ws.sort((a,b)=>WL.indexOf(a)-WL.indexOf(b));items.push({ws:c.ws,x:c.x0,y:c.y0,w:c.x1-c.x0,h:c.y1-c.y0})});
  const rowMax=Math.max(2048,...items.map(i=>i.w));let cx=0,cy=0,rh=0,aw=2;items.forEach(it=>{if(cx+it.w>rowMax){cy+=rh;cx=0;rh=0}it.sx=cx;it.sy=cy;cx+=it.w;rh=Math.max(rh,it.h);aw=Math.max(aw,cx)});const ah=Math.max(2,cy+rh);aw=ev(aw+1);const ah2=ev(ah+1);
- const st=await NATIVE.start({input:file,out,tIn,dur,W,H,srcW:VID.W,srcH:VID.H,ovFps,aw,ah:ah2,rects:items.map(i=>({x:i.x,y:i.y,w:i.w,h:i.h,sx:i.sx,sy:i.sy})),enc,br:br/1e6,audio:wantAudio});
+ const st=await NATIVE.start({input:file,parts,out,tIn,dur,W,H,srcW:VID.W,srcH:VID.H,ovFps,aw,ah:ah2,rects:items.map(i=>({x:i.x,y:i.y,w:i.w,h:i.h,sx:i.sx,sy:i.sy})),enc,br:br/1e6,audio:wantAudio});
  const cv=document.createElement("canvas");cv.width=aw;cv.height=ah2;const g=cv.getContext("2d",{willReadFrequently:true}),t0=performance.now();let pending=Promise.resolve(true),lp=0,okw=true,tR=0,tW=0;
  try{for(let k=0;k<N&&!XABORT;k++){const lt=tIn+k/ovFps+OFF,r0=performance.now();g.clearRect(0,0,aw,ah2);
    if(LOG)items.forEach(it=>{g.save();g.beginPath();g.rect(it.sx,it.sy,it.w,it.h);g.clip();g.translate(it.sx-it.x,it.sy-it.y);it.ws.forEach(wd=>{g.save();try{DRAW[wd.type](g,wd.x*W,wd.y*W,wd.w*W,wd.h*W,wd,lt)}catch(e){console.error(e)}g.restore()});g.restore()});
@@ -2639,7 +2680,7 @@ addEventListener("resize",()=>{sizeStage();draw()});
 loadSaved();i18n();$("addType").innerHTML=TYPES.map(t=>`<option value="${t[0]}">${tx(t[1])}</option>`).join("");$("preset").innerHTML=PRESETS.map(p=>`<option value="${p[0]}">${tx(p[1])}</option>`).join("");
 $("xBr").value=20;sizeStage();buildList();draw();
 addEventListener("dragover",e=>e.preventDefault());
-addEventListener("drop",e=>{e.preventDefault();for(const f of e.dataTransfer.files){if(/\.(csv|txt)$/i.test(f.name))loadLog(f);else if(/\.(mp4|mov|m4v)$/i.test(f.name)||f.type.startsWith("video/"))loadVideo(f)}});
+addEventListener("drop",e=>{e.preventDefault();const vs=[];for(const f of e.dataTransfer.files){if(/\.(csv|txt)$/i.test(f.name))loadLog(f);else if(/\.(mp4|mov|m4v)$/i.test(f.name)||f.type.startsWith("video/"))vs.push(f)}if(vs.length)loadVideos(vs)});
 </script>
 </body>
 </html>
