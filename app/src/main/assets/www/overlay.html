@@ -126,6 +126,12 @@ a{color:#7ab4ff}
     <button class="mini" id="bClear" data-t>Alles entfernen</button>
    </div>
    <p class="hint" data-t>Dein Layout wird automatisch in diesem Browser gemerkt.</p>
+   <div class="row" style="margin-top:4px">
+    <span class="st" data-t>Raster</span><select id="gStep" style="width:auto"></select>
+    <label class="st"><input type="checkbox" id="gShow"> <span data-t>anzeigen</span></label>
+    <button class="mini" id="bGridAlign" data-tt="Gewählte Anzeige (oder alle, wenn keine gewählt ist) ans Raster ausrichten" data-t>Ans Raster</button>
+   </div>
+   <p class="hint" data-t>Beim Verschieben und Skalieren rasten Anzeigen am Raster und am Bildrand ein. Alt gedrückt halten = frei verschieben. Pfeiltasten springen um ein Rasterfeld.</p>
   </div>
   <div class="card">
    <h3 data-t>Export</h3>
@@ -2088,7 +2094,7 @@ const EN={
 "So gehst du vor: Video bis zu der Stelle abspielen, an der das Fahrzeug losrollt, anhalten und „Losfahren = jetzt“ drücken. Danach mit dem Versatz feinjustieren. Die graue Kurve in der Zeitleiste zeigt die Geschwindigkeit aus dem Log – ihr Anstieg muss mit dem Anfahren im Video zusammenfallen.":"How to: play the video to the moment the vehicle starts rolling, pause, and press “Start moving = now”. Then fine-tune with the offset. The gray curve in the timeline shows the speed from the log – its rise must line up with the vehicle setting off in the video.",
 "Anzeigen":"Widgets","+ Hinzufügen":"+ Add","Vorlage laden":"Load preset","Duplizieren":"Duplicate","Löschen":"Delete","Nach vorne":"Bring forward","Nach hinten":"Send back",
 "Eigenschaften":"Properties","Eine Anzeige im Vorschaubild oder in der Liste anklicken. Im Bild verschieben, an der unteren rechten Ecke skalieren.":"Click a widget in the preview or in the list. Drag it in the picture, scale it at its lower right corner.",
-"Layout":"Layout","Layout speichern":"Save layout","Layout laden":"Load layout","Alles entfernen":"Remove all","Dein Layout wird automatisch in diesem Browser gemerkt.":"Your layout is remembered automatically in this browser.",
+"Layout":"Layout","Raster":"Grid","anzeigen":"show","aus":"off","Ans Raster":"Snap to grid","Gewählte Anzeige (oder alle, wenn keine gewählt ist) ans Raster ausrichten":"Align the selected widget (or all, if none is selected) to the grid","Beim Verschieben und Skalieren rasten Anzeigen am Raster und am Bildrand ein. Alt gedrückt halten = frei verschieben. Pfeiltasten springen um ein Rasterfeld.":"Widgets snap to the grid and to the frame edges while moving and resizing. Hold Alt to move freely. Arrow keys jump by one grid cell.","Layout speichern":"Save layout","Layout laden":"Load layout","Alles entfernen":"Remove all","Dein Layout wird automatisch in diesem Browser gemerkt.":"Your layout is remembered automatically in this browser.",
 "Export":"Export","Bereich":"Range","Start = jetzt":"Start = now","Ende = jetzt":"End = now","Ganzes Video":"Whole video","Auflösung":"Resolution","Bitrate (Mbit/s)":"Bitrate (Mbit/s)","Ton":"Audio","Originalton übernehmen":"Keep original audio",
 "Video mit Overlay exportieren":"Export video with overlay","Abbrechen":"Cancel","Standbild (PNG) speichern":"Save still image (PNG)",
 "Inoffizielles Hilfsprogramm für Logs der App „Worthless Controls“. Alles läuft lokal im Browser – Video und Log werden nicht hochgeladen. Enthält mp4box.js (BSD-3-Clause, © Telecom ParisTech/Cyril Concolato) und mp4-muxer (MIT, © Vanilagy).":"Unofficial helper for logs from the “Worthless Controls” app. Everything runs locally in your browser – video and log are never uploaded. Includes mp4box.js (BSD-3-Clause, © Telecom ParisTech/Cyril Concolato) and mp4-muxer (MIT, © Vanilagy).",
@@ -2351,7 +2357,7 @@ function buildInsp(){const el=$("insp"),wd=getSel();
   else if(kind==="range")inp=`<input type="range" min="0" max="90" data-f="${k}" value="${wd[k]}">`;
   else if(kind==="sel")inp=`<select data-f="${k}">${opts.map(o=>`<option value="${o[0]}"${wd[k]===o[0]?" selected":""}>${tx(o[1])}</option>`).join("")}</select>`;
   h+=`<div class="fld"><span>${tx(lab)}</span>${inp}</div>`});
- const S=WL.length?1:1;h+=`<div class="two" style="margin-top:6px">`+[["x","Position X (%)"],["y","Position Y (%)"],["w","Breite (%)"],["h","Höhe (%)"]].map(([k,l])=>`<div class="fld" style="grid-template-columns:1fr;margin:2px 0"><span>${tx(l)}</span><input type="number" step="0.5" data-g="${k}" value="${(wd[k]*100).toFixed(1)}"></div>`).join("")+`</div>`;
+ const S=WL.length?1:1;h+=`<div class="two" style="margin-top:6px">`+[["x","Position X (%)"],["y","Position Y (%)"],["w","Breite (%)"],["h","Höhe (%)"]].map(([k,l])=>`<div class="fld" style="grid-template-columns:1fr;margin:2px 0"><span>${tx(l)}</span><input type="number" step="${GRID>0?+(GRID*100).toFixed(2):0.5}" data-g="${k}" value="${(wd[k]*100).toFixed(1)}"></div>`).join("")+`</div>`;
  if(["gauge","value","bar","graph"].includes(wd.type))h+=`<div class="row" style="margin-top:6px"><button class="mini" id="bScale">${tx("Skala aus Log übernehmen")}</button></div>`;
  el.innerHTML=h;
  el.querySelectorAll("[data-f]").forEach(i=>{const ev=i.tagName==="SELECT"||i.type==="color"||i.type==="range"?"input":"input";i.addEventListener(ev,()=>{const k=i.dataset.f;
@@ -2396,7 +2402,7 @@ function sizeStage(){const wrap=$("stageWrap"),w=wrap.clientWidth,ar=VID.W/VID.H
  stage.style.width=cw+"px";stage.style.height=ch+"px";const dpr=Math.min(devicePixelRatio||1,2);ov.width=Math.round(cw*dpr);ov.height=Math.round(ch*dpr)}
 let raf=0,tlDirty=true;
 function draw(){const g=ov.getContext("2d");g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ov.width,ov.height);
- if(LOG)renderOverlay(g,ov.width,ov.height,logT(),true);drawTL();readout()}
+ drawGrid(g,ov.width,ov.height);if(LOG)renderOverlay(g,ov.width,ov.height,logT(),true);drawTL();readout()}
 function readout(){const lt=logT(),inl=LOG&&lt>=LOG.t[0]&&lt<=LOG.t[LOG.n-1];
  $("tmRead").innerHTML=`${tx("Video-Zeit")} <b>${fmtT(curT(),true)}</b> / ${fmtT(VID.dur)} &nbsp;·&nbsp; ${tx("Log-Zeit")} <b>${LOG?fmtT(lt,true):"–"}</b>${LOG&&!inl?" ("+tx("außerhalb des Logs")+")":""}`}
 function loop(){draw();raf=(!vid.paused&&!vid.ended)?requestAnimationFrame(loop):0}
@@ -2427,6 +2433,24 @@ let tlDrag=false;tl.addEventListener("pointerdown",e=>{tlDrag=true;tl.setPointer
 
 /* Bearbeiten per Maus */
 let drag=null;
+/* Raster: Abstand in Anteilen der Videobreite (quadratische Felder), 0 = aus */
+const GSTEPS=[0,.005,.01,.02,.025,.05,.1];
+let GRID=0.01,GSHOW=true;try{const g=parseFloat(localStorage.getItem("fdov_grid"));if(GSTEPS.includes(g))GRID=g;GSHOW=localStorage.getItem("fdov_gshow")!=="0"}catch(e){}
+const r6=v=>Math.round(v*1e6)/1e6;
+function snapPos(pos,size,limit){const g=GRID;if(!(g>0))return pos;
+ const c=[Math.round(pos/g)*g,Math.round((pos+size)/g)*g-size,0,limit-size];let b=pos,bd=Infinity;for(const v of c){const d=Math.abs(v-pos);if(d<bd){bd=d;b=v}}return r6(b)}
+function snapEnd(end,limit){const g=GRID;if(!(g>0))return end;const a=Math.round(end/g)*g;return r6(Math.abs(limit-end)<Math.abs(a-end)?limit:a)}
+function snapWidget(w,mode){if(!(GRID>0))return;const H0=VID.H/VID.W;
+ if(mode!=="size"){w.x=snapPos(w.x,w.w,1);w.y=snapPos(w.y,w.h,H0)}
+ if(mode!=="pos"){const mw=Math.max(GRID,.02);w.w=Math.max(mw,r6(snapEnd(w.x+w.w,1)-w.x));
+  if(w.type==="gauge")w.h=w.w;else w.h=Math.max(Math.min(mw,.02),r6(snapEnd(w.y+w.h,H0)-w.y))}}
+function fillGrid(){const el=$("gStep");el.innerHTML=GSTEPS.map(g=>`<option value="${g}"${g===GRID?" selected":""}>${g?(+(g*100).toFixed(1)).toLocaleString(LANG==="en"?"en":"de")+" %"+(VID.W?` (${Math.round(g*VID.W)} px)`:""):tx("aus")}</option>`).join("");$("gShow").checked=GSHOW}
+function drawGrid(g,S,Hpx){if(!(GRID>0)||!GSHOW)return;const st=GRID*S;if(st<5)return;g.save();g.lineWidth=1;
+ const nX=Math.round(1/GRID),nY=Math.floor(Hpx/st+1e-6),maj=GRID>=.05?2:GRID>=.02?5:10;
+ for(const [dk,col0,col1] of [[1,"rgba(0,0,0,.30)","rgba(0,0,0,.14)"],[0,"rgba(255,255,255,.34)","rgba(255,255,255,.15)"]]){
+  for(let i=0;i<=nX;i++){const x=Math.round(i*st)+.5+dk;g.strokeStyle=i%maj===0?col0:col1;g.beginPath();g.moveTo(x,0);g.lineTo(x,Hpx);g.stroke()}
+  for(let j=0;j<=nY;j++){const y=Math.round(j*st)+.5+dk;g.strokeStyle=j%maj===0?col0:col1;g.beginPath();g.moveTo(0,y);g.lineTo(S,y);g.stroke()}}
+ g.strokeStyle="rgba(255,190,70,.45)";g.setLineDash([6,5]);g.beginPath();g.moveTo(Math.round(S/2)+.5,0);g.lineTo(Math.round(S/2)+.5,Hpx);g.moveTo(0,Math.round(Hpx/2)+.5);g.lineTo(S,Math.round(Hpx/2)+.5);g.stroke();g.restore()}
 function ptr(e){const r=ov.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width,r.width]}
 function hit(px,py){for(let i=WL.length-1;i>=0;i--){const w=WL[i];if(px>=w.x&&px<=w.x+w.w&&py>=w.y&&py<=w.y+w.h)return w}return null}
 ov.addEventListener("pointerdown",e=>{if(!LOG)return;const[px,py,rw]=ptr(e),s=getSel();
@@ -2437,13 +2461,17 @@ ov.addEventListener("pointermove",e=>{const[px,py,rw]=ptr(e);
  if(!drag){const s=getSel();ov.style.cursor=s&&Math.abs(px-(s.x+s.w))*rw<16&&Math.abs(py-(s.y+s.h))*rw<16?"nwse-resize":hit(px,py)?"move":"default";return}
  const dx=px-drag.px,dy=py-drag.py,w=drag.w;if(drag.m==="mv"){w.x=drag.o.x+dx;w.y=drag.o.y+dy}else{w.w=Math.max(.03,drag.o.w+dx);w.h=Math.max(.02,drag.o.h+dy);
   if(["gauge","battery"].includes(w.type)&&!e.shiftKey&&w.type==="gauge"){const m=Math.max(w.w,w.h);w.w=m;w.h=m}}
+ if(!e.altKey)snapWidget(w,drag.m==="mv"?"pos":"size");
  syncGeo();draw()});
 ov.addEventListener("pointerup",()=>{if(drag){drag=null;save()}});
 addEventListener("keydown",e=>{const tg=e.target.tagName;if(tg==="INPUT"&&e.target.type!=="range"&&e.target.type!=="checkbox"||tg==="SELECT"||tg==="TEXTAREA")return;
  const s=getSel(),k=e.key;
  if(k===" "){e.preventDefault();$("bPlay").click()}else if(k===","){step(-1/VID.fps)}else if(k==="."){step(1/VID.fps)}
  else if(k==="i"||k==="I")$("bIn").click();else if(k==="o"||k==="O")$("bOut").click();
- else if(s&&k==="Delete"){delSel()}else if(s&&k.startsWith("Arrow")){e.preventDefault();const d=e.shiftKey?.01:.002;if(k==="ArrowLeft")s.x-=d;if(k==="ArrowRight")s.x+=d;if(k==="ArrowUp")s.y-=d;if(k==="ArrowDown")s.y+=d;syncGeo();draw();save()}});
+ else if(s&&k==="Delete"){delSel()}else if(s&&k.startsWith("Arrow")){e.preventDefault();const d=GRID>0&&!e.altKey?GRID*(e.shiftKey?5:1):e.shiftKey?.01:.002;if(k==="ArrowLeft")s.x-=d;if(k==="ArrowRight")s.x+=d;if(k==="ArrowUp")s.y-=d;if(k==="ArrowDown")s.y+=d;if(GRID>0&&!e.altKey){s.x=r6(Math.round(s.x/GRID)*GRID);s.y=r6(Math.round(s.y/GRID)*GRID)}syncGeo();draw();save()}});
+$("gStep").onchange=e=>{GRID=parseFloat(e.target.value)||0;try{localStorage.setItem("fdov_grid",String(GRID))}catch(x){}buildInsp();draw()};
+$("gShow").onchange=e=>{GSHOW=e.target.checked;try{localStorage.setItem("fdov_gshow",GSHOW?"1":"0")}catch(x){}draw()};
+$("bGridAlign").onclick=()=>{if(!(GRID>0))return;const s=getSel();(s?[s]:WL).forEach(w=>{snapWidget(w,"pos");snapWidget(w,"size");snapWidget(w,"pos")});syncGeo();buildInsp();draw();save()};
 function delSel(){const i=WL.findIndex(w=>w.id===SEL);if(i<0)return;WL.splice(i,1);SEL=null;save();refresh()}
 $("bDel").onclick=delSel;
 $("bDup").onclick=()=>{const s=getSel();if(!s)return;const c={...s,id:UID++,x:s.x+.02,y:s.y+.02};WL.push(c);select(c.id);save()};
@@ -2485,7 +2513,7 @@ async function loadVideos(list){const files=[...list].sort(natCmp);if(!files.len
  $("ph").style.display="none";buildRes();onLoaded();
  probe(files[0]).then(i=>{if(i){VID.info=i;if(i.fps)VID.fps=i.fps;VID.created=i.created;const v=i.v;if(v&&v.bitrate)$("xBr").value=Math.round(Math.min(v.bitrate/1e6,defBr()));$("stVid").innerHTML+=` · ${v?v.codec.split(".")[0]:""}${i.fps?" · "+i.fps.toFixed(i.fps%1?2:0)+" fps":""}`}}).catch(()=>{})}
 const loadVideo=f=>loadVideos([f]);
-function onLoaded(){sizeStage();if(LOG||VID.url)$("ph").style.display="none";else $("ph").style.display="";
+function onLoaded(){sizeStage();fillGrid();if(LOG||VID.url)$("ph").style.display="none";else $("ph").style.display="";
  const ty=$("addType");if(!ty.options.length)ty.innerHTML=TYPES.map(t=>`<option value="${t[0]}">${tx(t[1])}</option>`).join("");
  tlDirty=true;draw();if(TOUT===0||!isFinite(TOUT))TOUT=VID.dur;xr()}
 function buildRes(){const H=VID.H,opts=[[1,tx("Original")+` (${VID.W}×${VID.H})`]];[[1440,0],[1080,0],[720,0]].forEach(([h])=>{if(h<H){const s=h/H,w=Math.round(VID.W*s/2)*2;opts.push([s,`${w}×${Math.round(h/2)*2}`])}});
@@ -2675,9 +2703,9 @@ async function nativeExport(enc,tIn,tOut,W,H,br,wantAudio){
 initNative();
 /* ================= Start ================= */
 $("bHelp").onclick=()=>$("pop").classList.add("on");$("bHelpX").onclick=()=>$("pop").classList.remove("on");$("pop").onclick=e=>{if(e.target===$("pop"))$("pop").classList.remove("on")};
-$("lang").onchange=e=>{LANG=e.target.value;localStorage.setItem("fdov_lang",LANG);i18n();$("addType").innerHTML=TYPES.map(t=>`<option value="${t[0]}">${tx(t[1])}</option>`).join("");$("preset").innerHTML=PRESETS.map(p=>`<option value="${p[0]}">${tx(p[1])}</option>`).join("");if(VID.url)buildRes();buildList();buildInsp();draw()};
+$("lang").onchange=e=>{LANG=e.target.value;localStorage.setItem("fdov_lang",LANG);i18n();fillGrid();$("addType").innerHTML=TYPES.map(t=>`<option value="${t[0]}">${tx(t[1])}</option>`).join("");$("preset").innerHTML=PRESETS.map(p=>`<option value="${p[0]}">${tx(p[1])}</option>`).join("");if(VID.url)buildRes();buildList();buildInsp();draw()};
 addEventListener("resize",()=>{sizeStage();draw()});
-loadSaved();i18n();$("addType").innerHTML=TYPES.map(t=>`<option value="${t[0]}">${tx(t[1])}</option>`).join("");$("preset").innerHTML=PRESETS.map(p=>`<option value="${p[0]}">${tx(p[1])}</option>`).join("");
+loadSaved();i18n();fillGrid();$("addType").innerHTML=TYPES.map(t=>`<option value="${t[0]}">${tx(t[1])}</option>`).join("");$("preset").innerHTML=PRESETS.map(p=>`<option value="${p[0]}">${tx(p[1])}</option>`).join("");
 $("xBr").value=20;sizeStage();buildList();draw();
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{e.preventDefault();const vs=[];for(const f of e.dataTransfer.files){if(/\.(csv|txt)$/i.test(f.name))loadLog(f);else if(/\.(mp4|mov|m4v)$/i.test(f.name)||f.type.startsWith("video/"))vs.push(f)}if(vs.length)loadVideos(vs)});
