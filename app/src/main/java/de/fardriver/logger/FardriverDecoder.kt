@@ -143,8 +143,19 @@ class FardriverDecoder {
             out["voltage"] = v
             out["current"] = i
             out["power"] = v * i
-            // Gas: Position im Protokoll noch nicht bestaetigt (E8 Wort 1 ist es nicht).
-            // Wird erst wieder geloggt, wenn es per Rohdaten-Aufzeichnung gefunden ist.
+        }
+        // Gas: Spannung am Gasgriff steht in Adresse 0x82 (Wort 0, x 0,01 V). Per Rohdaten-Test bestaetigt
+        // (0,86 V zu, 4,04 V voll). Der Controller schickt diese Adresse nur etwa alle 1,5 s.
+        val a82 = blocks[0x82]
+        if (a82 != null) {
+            val raw = u16(a82, 0)
+            val thrV = raw * 0.01
+            out["throttleRaw"] = raw.toDouble()
+            out["throttleV"] = thrV
+            if (a06 != null) {
+                val lo = u8(a06, 4) / 20.0; val hi = u8(a06, 5) / 20.0
+                if (hi - lo > 0.2) out["throttle"] = ((thrV - lo) / (hi - lo) * 100.0).coerceIn(0.0, 100.0)
+            }
         }
         if (ee != null) {
             out["phaseA"] = phase(ee, 4)

@@ -58,6 +58,25 @@ class DecoderTest {
         println("FD: $m")
     }
 
+    /** Echte Pakete aus einem Rohdaten-Test (Gas voll): 0x82 = 4,04 V, 0x06 = Gas-Schwelle 1,0 V .. 3,75 V. */
+    @Test fun throttleFrom82() {
+        val d = FardriverDecoder()
+        fun frame(id: Int, hex: String): ByteArray {
+            val b = ByteArray(16); b[0] = 0xAA.toByte(); b[1] = (0x80 or id).toByte()
+            val p = hex(hex); for (i in 0 until 12) b[2 + i] = p[i]
+            val c = FardriverDecoder.crc16(b, 0, 14); b[14] = (c and 0xFF).toByte(); b[15] = (c shr 8).toByte(); return b
+        }
+        d.feed(frame(1, "FE0201000A00000068000000"))      // E8
+        d.feed(frame(4, "0000090A144B80003100E0C3"))      // 0x06
+        d.feed(frame(25, "94017703A08C645000484156"))     // 0x82
+        val m = HashMap<String, Double>(); d.snapshot(m)
+        assertEquals(4.04, m["throttleV"]!!, 1e-9)
+        assertEquals(100.0, m["throttle"]!!, 1e-9)
+        d.feed(frame(25, "60017703A08C645000484156"))     // 3,52 V
+        m.clear(); d.snapshot(m)
+        assertEquals((3.52 - 1.0) / 2.75 * 100.0, m["throttle"]!!, 1e-6)
+    }
+
     @Test fun jkbms() {
         val d = JkBmsDecoder()
         val f = hex("55AAEB90028CFF0C010D010DFF0C010D010DFF0C010D010D010D010DFF0C010D010D010D010D00000000000000000000000000000000FFFF0000000D000000009D0196018C0187018401840183018401850181018301860182018201830185010000000000000000000000000000000000000000000003D000000000000000000000BE00BF00D2000000000000548E0B0100683C0100000000003D04000064007904CA0310000101AA06000000000000000000000000070001000000D50200000000AED63B400000000058AAFDFF0000000100020000ECE64F00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000CD")
